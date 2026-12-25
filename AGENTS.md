@@ -22,3 +22,15 @@
   `.pi/settings.json` (pinned git packages). Review and pin any new third-party skill to a
   commit; never let a skill send patient data or ECG photos to an online service.
 - **Commits:** small, descriptive, conventional style (`docs: ...`, `feat(ml): ...`).
+
+## Working with agents
+
+- **One task = one agent = one worktree = one branch = one PR.** The main session writes the
+  brief, reviews and summarises; subagents build. The maintainer decides what is merged.
+- **At most three building agents at once, and one GPU job at a time.**
+- **Contract first:** work that must fit together starts from a file in `docs/contracts/`.
+  An agent stays inside the folders named in its brief.
+- **State lives in the repo** (`docs/PLAN.md`, PRs, this file), never only in a chat.
+- **CI must be green before a merge** (`.github/workflows/ci.yml`).
+- Notebook outputs are stripped before commit. Commits carry no AI attribution lines.
+- Full procedure: `.claude/skills/agent-workflow/SKILL.md`.
