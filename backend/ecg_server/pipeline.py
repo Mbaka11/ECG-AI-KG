@@ -80,6 +80,9 @@ class _Run:
             read = {k: unstretch(k, np.asarray(reading.signals[k], float)) for k in LEADS
                     if k in reading.signals and np.isfinite(reading.signals[k]).any()}
             signal = self.step("signal_quality", lambda: self.quality.check_signal(read, FS))
+            # From here on, a lead that the check calls unusable was not read: not by the rules, not by the
+            # classifier, not in `signals`. The check may still say "good" with 10 or 11 leads.
+            read = {k: v for k, v in read.items() if usable(signal, k)}
             if not reading.layout_ok:
                 reasons.append("unsupported_layout")
             if len(read) < len(LEADS):
@@ -125,6 +128,11 @@ class _Run:
 def _checked(result: parts.PatternResult) -> parts.PatternResult:
     """Refuse a malformed classifier answer inside the step, where it counts as a failure."""
     return parts.PatternResult(result.status, [schemas.Pattern(**p).model_dump() for p in result.patterns], result.version)
+
+
+def usable(signal, lead: str) -> bool:
+    """`usable_<lead>` from the signal check. No flag (the stub, or a check that failed) means usable; NaN does not."""
+    return signal is None or signal.metrics.get(f"usable_{lead}", 1.0) > 0
 
 
 def unstretch(lead: str, x: np.ndarray) -> np.ndarray:

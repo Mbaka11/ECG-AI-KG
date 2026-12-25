@@ -98,6 +98,42 @@ def test_missing_leads_are_named(photo):
     assert "leads_missing" in a["quality"]["reasons"] and a["quality"]["verdict"] == "retake"
 
 
+NO_PATTERN = {"status": "ok", "patterns": []}
+
+
+def test_good_check_with_an_unusable_lead_is_not_green(photo):
+    """The real check says "good" with 10 or 11 usable leads, and flags the others."""
+    x = leads()
+    x["V2"] = x["V2"].copy()
+    x["V2"][200:900] = np.nan
+    net = FakeNetwork(Reading(x, page_mask()), patterns=NO_PATTERN)
+    a = urgency(photo, net, FixedQuality(unusable=("V2",)))
+    assert a["urgency"] == "grey"
+    assert (a["quality"]["verdict"], a["quality"]["reasons"]) == ("retake", ["leads_missing"])
+    assert "V2" not in net.sent and "V2" not in a["signals"]["leads"] and len(a["signals"]["leads"]) == 11
+
+
+@pytest.mark.parametrize("hr,expected", [(140, "yellow"), (35, "red")])
+def test_an_unusable_lead_does_not_hide_an_alarm(photo, hr, expected):
+    a = urgency(photo, FakeNetwork(reading(hr), patterns=NO_PATTERN), FixedQuality(unusable=("V2",)))
+    assert a["urgency"] == expected and "leads_missing" in a["quality"]["reasons"]
+
+
+@pytest.mark.parametrize("hr", [75, 35])
+def test_no_rhythm_from_an_unusable_lead_ii(photo, hr):
+    a = urgency(photo, FakeNetwork(reading(hr)), FixedQuality(unusable=("II",)))
+    assert a["urgency"] == "grey" and a["rhythm"] == {"heart_rate_bpm": None, "findings": []}
+    assert "II" not in a["signals"]["leads"]
+
+
+def test_a_turned_page_is_checked_after_turning(photo):
+    """The signal check sees only the reading that was kept, so it cannot call the page upside down."""
+    q = FixedQuality()
+    a = urgency(photo, FakeNetwork(reading(200, mask=page_mask(True)), reading(60)), q)
+    assert a["urgency"] == "green" and len(q.checked) == 1
+    assert np.array_equal(q.checked[0]["II"], leads(60)["II"])
+
+
 def test_unusable_lead_ii_gives_no_heart_rate(photo):
     noise = {**leads(), "II": np.random.default_rng(0).normal(0, 1, 5000)}
     a = urgency(photo, FakeNetwork(Reading(noise, page_mask())))

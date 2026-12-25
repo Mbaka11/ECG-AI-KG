@@ -535,7 +535,7 @@
       },
       "type": "object",
       "title": "Leads",
-      "description": "mV"
+      "description": "mV. Only the leads that were read: a missing or unusable lead has no entry, and `leads_missing` is reported"
      }
     },
     "additionalProperties": false,

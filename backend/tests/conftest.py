@@ -75,8 +75,8 @@ class FakeNetwork:
 class FixedQuality:
     source, detail = "test", ""
 
-    def __init__(self, photo="good", signal="good"):
-        self.photo, self.signal = photo, signal
+    def __init__(self, photo="good", signal="good", unusable=()):
+        self.photo, self.signal, self.unusable, self.checked = photo, signal, unusable, []
 
     @staticmethod
     def _give(v):
@@ -88,7 +88,10 @@ class FixedQuality:
         return self._give(self.photo)
 
     def check_signal(self, signals, fs):
-        return self._give(self.signal)
+        self.checked.append(signals)
+        r = self._give(self.signal)
+        r.metrics.update({f"usable_{k}": float(k not in self.unusable) for k in LEADS} if self.unusable else {})
+        return r
 
 
 def page_photo() -> np.ndarray:

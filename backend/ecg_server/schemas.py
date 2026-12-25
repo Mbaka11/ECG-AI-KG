@@ -44,7 +44,8 @@ class Pattern(Model):
 
 class Signals(Model):
     fs: int
-    leads: dict[str, list[float]] = Field(description="mV")
+    leads: dict[str, list[float]] = Field(description=(
+        "mV. Only the leads that were read: a missing or unusable lead has no entry, and `leads_missing` is reported"))
 
 
 class Crop(Model):

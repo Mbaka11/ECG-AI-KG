@@ -50,6 +50,10 @@ answers one page at a time (so one GPU job at a time), and is restarted if it di
 column (I, II, III, aVR ... V6), so their positions tell which way the page is turned. Only a page that is not
 clearly upright is turned and read a second time.
 
+**Unusable leads.** A lead that the signal check marks `usable_<lead>: 0` counts as not read, even when its verdict is
+`good`: it is left out of the rules, the classifier, the lead count and `signals`, and `leads_missing` is reported (so the
+overall verdict is `retake`). Without a usable lead II there is no rhythm result, and the answer is grey.
+
 **Final urgency.** No usable signal gives grey, always. Otherwise the highest of rhythm and patterns wins. Green must be
 earned: a photo or signal check that is not `good`, a missing lead or a failed step turns green into grey, but never
 hides a yellow or a red.
