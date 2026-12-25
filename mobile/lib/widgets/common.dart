@@ -2,173 +2,61 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../l10n/app_localizations.dart';
-import '../models/ecg_case.dart';
 import '../state/app_state.dart';
 import '../theme/tokens.dart';
 
-String urgencyLabel(AppLocalizations l, Urgency u) => switch (u) {
-      Urgency.red => l.urgencyRed,
-      Urgency.amber => l.urgencyAmber,
-      Urgency.green => l.urgencyGreen,
-      Urgency.grey => l.urgencyGrey,
-    };
+String langOf(WidgetRef ref) => ref.watch(settingsProvider).lang;
 
-/// Full-width urgency banner: colour + icon + word, the headline and the heart rate.
-/// The word is in sentence case (long Cyrillic words in capitals are hard to read).
-/// Grey ("no result") has a dashed outline and no colour fill.
-class UrgencyBanner extends StatelessWidget {
-  const UrgencyBanner({super.key, required this.urgency, required this.headline, this.heartRate});
-  final Urgency urgency;
-  final String headline;
-  final int? heartRate;
-
-  @override
-  Widget build(BuildContext context) {
-    final l = AppLocalizations.of(context);
-    final s = Tokens.urgency(urgency);
-    final word = urgencyLabel(l, urgency);
-    final content = Padding(
-      padding: const EdgeInsets.fromLTRB(Tokens.s4 + 2, Tokens.s4, Tokens.s4 + 2, Tokens.s4 + 2),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(children: [
-            Container(
-              width: 44,
-              height: 44,
-              decoration: BoxDecoration(
-                color: s.border != null ? Colors.white : s.fg.withValues(alpha: 0.16),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(s.icon, color: s.fg, size: 26),
-            ),
-            const SizedBox(width: Tokens.s3),
-            Expanded(
-              child: Text(word,
-                  style: TextStyle(
-                      color: s.fg, fontWeight: FontWeight.w800, fontSize: 17, height: 1.25)),
-            ),
-          ]),
-          const SizedBox(height: Tokens.s3),
-          Text(headline,
-              style: TextStyle(color: s.fg, fontSize: 23, fontWeight: FontWeight.w700, height: 1.25)),
-          if (heartRate != null) ...[
-            const SizedBox(height: Tokens.s3),
-            Divider(color: s.fg.withValues(alpha: 0.25), height: 1),
-            const SizedBox(height: Tokens.s3),
-            Row(children: [
-              Icon(Icons.favorite, size: 22, color: s.fg),
-              const SizedBox(width: Tokens.s2),
-              Text(l.bpm(heartRate!),
-                  style: TextStyle(
-                      color: s.fg,
-                      fontSize: 28,
-                      fontWeight: FontWeight.w800,
-                      fontFeatures: const [FontFeature.tabularFigures()])),
-            ]),
-          ],
-        ],
-      ),
-    );
-    final box = Container(
-      width: double.infinity,
-      decoration: BoxDecoration(color: s.bg, borderRadius: BorderRadius.circular(Tokens.radiusLarge)),
-      child: content,
-    );
-    return Semantics(
-      container: true,
-      label: '$word. $headline${heartRate != null ? '. ${l.bpm(heartRate!)}' : ''}',
-      child: ExcludeSemantics(
-        child: s.border != null
-            ? CustomPaint(
-                foregroundPainter: DashedBorderPainter(color: s.border!, radius: Tokens.radiusLarge),
-                child: box,
-              )
-            : box,
-      ),
-    );
-  }
+/// True when two labels side by side would break inside a Russian or Kyrgyz word.
+bool isTight(BuildContext context) {
+  final mq = MediaQuery.of(context);
+  return mq.size.width / mq.textScaler.scale(1) < 370;
 }
 
-/// Dashed rounded-rectangle outline (used for the grey "no result" state).
-class DashedBorderPainter extends CustomPainter {
-  DashedBorderPainter({required this.color, required this.radius, this.width = 2.5});
-  final Color color;
-  final double radius;
-  final double width;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final rect = (Offset.zero & size).deflate(width / 2);
-    final path = Path()..addRRect(RRect.fromRectAndRadius(rect, Radius.circular(radius)));
-    final paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = width;
-    const dash = 9.0, gapLen = 6.0;
-    for (final m in path.computeMetrics()) {
-      for (var d = 0.0; d < m.length; d += dash + gapLen) {
-        canvas.drawPath(m.extractPath(d, d + dash), paint);
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant DashedBorderPainter old) => old.color != color || old.radius != radius;
+/// True when the screen is too short to pin buttons as well as the disclaimer.
+bool isShort(BuildContext context) {
+  final mq = MediaQuery.of(context);
+  return mq.size.height / mq.textScaler.scale(1) < 620;
 }
 
-/// Compact urgency marker for lists (colour + icon; pair it with [UrgencyTag] for the word).
-class UrgencyChip extends StatelessWidget {
-  const UrgencyChip({super.key, required this.urgency});
-  final Urgency urgency;
-
-  @override
-  Widget build(BuildContext context) {
-    final s = Tokens.urgency(urgency);
-    return Container(
-      width: 44,
-      height: 44,
-      decoration: BoxDecoration(
-        color: s.bg,
-        borderRadius: BorderRadius.circular(12),
-        border: s.border != null ? Border.all(color: s.border!, width: 2) : null,
-      ),
-      child: Icon(s.icon, color: s.fg, size: 24),
-    );
-  }
-}
-
-/// The urgency word in the level's text colour, for list rows.
-class UrgencyTag extends StatelessWidget {
-  const UrgencyTag({super.key, required this.urgency});
-  final Urgency urgency;
-
-  @override
-  Widget build(BuildContext context) {
-    final s = Tokens.urgency(urgency);
-    return Text(urgencyLabel(AppLocalizations.of(context), urgency),
-        style: TextStyle(color: s.onSoft, fontSize: 13, fontWeight: FontWeight.w700, height: 1.3));
-  }
-}
-
-class SectionTitle extends StatelessWidget {
-  const SectionTitle(this.text, {super.key, this.icon, this.trailing});
+/// Text that never breaks inside a word: it uses the largest of [sizes] whose longest word
+/// fits on one line. The system font scale still applies to every size.
+class FitWords extends StatelessWidget {
+  const FitWords(this.text, {super.key, required this.style, required this.sizes, this.textAlign});
   final String text;
-  final IconData? icon;
+  final TextStyle style;
+  final List<double> sizes;
+  final TextAlign? textAlign;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
+        final scaler = MediaQuery.textScalerOf(context);
+        final size = sizes.firstWhere((s) {
+          final p = TextPainter(
+            text: TextSpan(text: text, style: style.copyWith(fontSize: s)),
+            textDirection: TextDirection.ltr,
+            textScaler: scaler,
+          )..layout();
+          final fits = p.minIntrinsicWidth <= box.maxWidth;
+          p.dispose();
+          return fits;
+        }, orElse: () => sizes.last);
+        return Text(text, textAlign: textAlign, style: style.copyWith(fontSize: size));
+      });
+}
+
+/// Heading of a section. Plain text: the hierarchy comes from size and space, not icons.
+class SectionTitle extends StatelessWidget {
+  const SectionTitle(this.text, {super.key, this.trailing, this.top = Tokens.s6});
+  final String text;
   final Widget? trailing;
+  final double top;
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(top: Tokens.s5, bottom: Tokens.s2 + 2),
+        padding: EdgeInsets.only(top: top, bottom: Tokens.s2),
         child: Row(children: [
-          if (icon != null) ...[
-            Icon(icon, size: 20, color: Tokens.brand),
-            const SizedBox(width: Tokens.s2),
-          ],
-          Expanded(
-            child: Text(text,
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
-          ),
+          Expanded(child: Semantics(header: true, child: Text(text, style: AppType.heading))),
           ?trailing,
         ]),
       );
@@ -182,114 +70,279 @@ class ConnectivityChip extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l = AppLocalizations.of(context);
     final online = ref.watch(settingsProvider).online;
-    return ActionChip(
-      onPressed: () => ref.read(settingsProvider.notifier).toggleOnline(),
-      avatar: Icon(online ? Icons.cloud_done_outlined : Icons.cloud_off_outlined,
-          size: 18, color: Tokens.inkMuted),
-      label: Text(online ? l.online : l.offline),
-      tooltip: l.offlineHint,
-      shape: const StadiumBorder(),
-      side: const BorderSide(color: Tokens.outline),
-      backgroundColor: Tokens.card,
+    return Tooltip(
+      message: l.offlineHint,
+      child: TextButton.icon(
+        style: TextButton.styleFrom(
+          foregroundColor: Tokens.inkMuted,
+          textStyle: AppType.print.copyWith(fontSize: 15),
+        ),
+        onPressed: () => ref.read(settingsProvider.notifier).toggleOnline(),
+        icon: Icon(online ? Icons.cloud_done_outlined : Icons.cloud_off_outlined, size: 20),
+        label: Text(online ? l.online : l.offline),
+      ),
     );
   }
 }
 
-/// Fixed disclaimer (D2) shown on every result.
+/// Fixed disclaimer (D2) shown on every result, optionally with the main action under it.
 class DisclaimerBar extends StatelessWidget {
-  const DisclaimerBar({super.key});
+  const DisclaimerBar({super.key, this.actions});
+  final Widget? actions;
 
   @override
   Widget build(BuildContext context) {
-    final l = AppLocalizations.of(context);
+    final g = Tokens.gutter(context);
     return Container(
       width: double.infinity,
       decoration: const BoxDecoration(
-        color: Color(0xFFEDF0F4),
+        color: Tokens.band,
         border: Border(top: BorderSide(color: Tokens.outline)),
       ),
-      padding: const EdgeInsets.fromLTRB(Tokens.s4, Tokens.s2 + 2, Tokens.s4, Tokens.s2 + 2),
-      child: Row(children: [
-        const Icon(Icons.info_outline, size: 18, color: Tokens.ink),
-        const SizedBox(width: Tokens.s2),
-        Expanded(
-            child: Text(l.disclaimerResult,
-                style: const TextStyle(fontSize: 13, height: 1.35, color: Tokens.ink))),
-      ]),
-    );
-  }
-}
-
-/// Tinted notice with an icon. [tone] colours the icon and border; the text stays dark.
-class NoticeBox extends StatelessWidget {
-  const NoticeBox({super.key, required this.text, this.icon = Icons.info_outline, this.tone, this.strong = false});
-  final String text;
-  final IconData icon;
-  final Color? tone;
-
-  /// Mandatory or safety notices: stronger border and semibold text.
-  final bool strong;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = tone ?? Tokens.brand;
-    return Container(
-      width: double.infinity,
-      margin: const EdgeInsets.only(top: Tokens.s3),
-      padding: const EdgeInsets.all(Tokens.s3 + 2),
-      decoration: BoxDecoration(
-        color: Color.alphaBlend(c.withValues(alpha: 0.07), Tokens.card),
-        borderRadius: BorderRadius.circular(Tokens.radiusSmall + 2),
-        border: Border.all(color: c.withValues(alpha: strong ? 0.6 : 0.25), width: strong ? 1.5 : 1),
+      padding: EdgeInsets.fromLTRB(g, Tokens.s2 + 2, g, Tokens.s3),
+      child: SafeArea(
+        top: false,
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text(AppLocalizations.of(context).disclaimerResult, style: AppType.small.copyWith(color: Tokens.ink)),
+          if (actions != null) ...[const SizedBox(height: Tokens.s3), actions!],
+        ]),
       ),
-      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Icon(icon, color: c, size: 22),
-        const SizedBox(width: Tokens.s3),
-        Expanded(
-            child: Text(text,
-                style: TextStyle(
-                    fontSize: 15,
-                    height: 1.4,
-                    color: Tokens.ink,
-                    fontWeight: strong ? FontWeight.w600 : FontWeight.w400))),
-      ]),
     );
   }
 }
 
-/// Friendly empty state: an icon in a soft circle and one sentence.
-class EmptyState extends StatelessWidget {
-  const EmptyState({super.key, required this.icon, required this.text});
-  final IconData icon;
+/// Notice on a tinted panel. [tone] colours the icon; the text stays dark.
+class NoticeBox extends StatelessWidget {
+  const NoticeBox({
+    super.key,
+    required this.text,
+    this.icon = Icons.info_outline,
+    this.tone = Tokens.inkMuted,
+    this.fill = Tokens.band,
+    this.strong = false,
+    this.action,
+  });
+
+  /// Photo quality, research prototype, draft translation.
+  const NoticeBox.caution({
+    super.key,
+    required this.text,
+    this.icon = Icons.warning_amber_rounded,
+    this.strong = false,
+    this.action,
+  })  : tone = Tokens.caution,
+        fill = Tokens.cautionSoft;
+
   final String text;
+  final IconData icon;
+  final Color tone;
+  final Color fill;
+
+  /// Mandatory or safety notices: outlined and semibold.
+  final bool strong;
+  final Widget? action;
 
   @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: Tokens.s5, horizontal: Tokens.s4),
-        child: Column(children: [
-          Container(
-            width: 64,
-            height: 64,
-            decoration: const BoxDecoration(color: Tokens.brandSoft, shape: BoxShape.circle),
-            child: Icon(icon, color: Tokens.brand, size: 30),
-          ),
-          const SizedBox(height: Tokens.s3),
-          Text(text, textAlign: TextAlign.center, style: const TextStyle(fontSize: 15, color: Tokens.inkMuted)),
+  Widget build(BuildContext context) => Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(Tokens.s3 + 2),
+        decoration: BoxDecoration(
+          color: fill,
+          borderRadius: BorderRadius.circular(Tokens.radius),
+          border: strong ? Border.all(color: tone, width: 1.5) : null,
+        ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            ExcludeSemantics(child: Icon(icon, color: tone, size: 24)),
+            const SizedBox(width: Tokens.s3),
+            Expanded(child: Text(text, style: strong ? AppType.strong : AppType.body)),
+          ]),
+          ?action,
         ]),
       );
 }
 
-/// App mark: one heartbeat on the brand square. Drawn in code, so no image asset.
+class EmptyState extends StatelessWidget {
+  const EmptyState({super.key, required this.text});
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: Tokens.s5),
+        child: Text(text, style: AppType.body.copyWith(color: Tokens.inkMuted)),
+      );
+}
+
+/// One choice out of a few, as equal cells. The chosen cell is filled with ink, so the state
+/// does not depend on a tint. Tapping it again clears it when [onClear] is set.
+class OptionBar<T> extends StatelessWidget {
+  const OptionBar({
+    super.key,
+    required this.options,
+    required this.selected,
+    required this.onSelected,
+    this.onClear,
+    this.dark = false,
+  });
+  final List<(T, String)> options;
+  final T? selected;
+  final ValueChanged<T> onSelected;
+  final VoidCallback? onClear;
+  final bool dark;
+
+  @override
+  Widget build(BuildContext context) {
+    final line = dark ? Tokens.nightMuted : Tokens.control;
+    final shape = BorderRadius.circular(Tokens.radius);
+    return DecoratedBox(
+      position: DecorationPosition.foreground,
+      decoration: BoxDecoration(border: Border.all(color: line, width: 1.5), borderRadius: shape),
+      child: ClipRRect(
+        borderRadius: shape,
+        child: IntrinsicHeight(
+        child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          for (final (i, (value, label)) in options.indexed) ...[
+            if (i > 0) VerticalDivider(width: 1.5, thickness: 1.5, color: line),
+            Expanded(child: _cell(context, value, label)),
+          ],
+        ]),
+        ),
+      ),
+    );
+  }
+
+  Widget _cell(BuildContext context, T value, String label) {
+    final on = value == selected;
+    final (fill, text) = switch ((on, dark)) {
+      (true, false) => (Tokens.ink, Colors.white),
+      (true, true) => (Colors.white, Tokens.ink),
+      (false, false) => (Tokens.page, Tokens.ink),
+      (false, true) => (Tokens.night, Colors.white),
+    };
+    return Semantics(
+      button: true,
+      inMutuallyExclusiveGroup: true,
+      selected: on,
+      child: Material(
+        color: fill,
+        child: InkWell(
+          onTap: () => on && onClear != null ? onClear!() : onSelected(value),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: Tokens.touch - 4),
+            child: Center(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: Tokens.s1, vertical: Tokens.s2),
+                child: Text(label,
+                    textAlign: TextAlign.center,
+                    style: (isTight(context) ? AppType.print : AppType.button).copyWith(fontSize: 16, color: text)),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A large on/off tile with a check box.
+class CheckTile extends StatelessWidget {
+  const CheckTile({super.key, required this.label, required this.value, required this.onChanged});
+  final String label;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        checked: value,
+        child: Material(
+          color: value ? Tokens.ink : Tokens.page,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(Tokens.radius),
+            side: BorderSide(color: value ? Tokens.ink : Tokens.control, width: 1.5),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () => onChanged(!value),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: Tokens.touch),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: Tokens.s3, vertical: Tokens.s2),
+                child: Row(children: [
+                  Icon(value ? Icons.check_box : Icons.check_box_outline_blank,
+                      color: value ? Colors.white : Tokens.inkMuted),
+                  const SizedBox(width: Tokens.s2),
+                  Expanded(
+                      child: Text(label,
+                          style: AppType.strong.copyWith(color: value ? Colors.white : Tokens.ink))),
+                ]),
+              ),
+            ),
+          ),
+        ),
+      );
+}
+
+/// A row that opens something: icon, label, chevron.
+class NavRow extends StatelessWidget {
+  const NavRow({super.key, required this.icon, required this.label, required this.onTap});
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        child: InkWell(
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: Tokens.touch + 4),
+            child: Row(children: [
+              Icon(icon, color: Tokens.ink, size: 26),
+              const SizedBox(width: Tokens.s4),
+              Expanded(child: Text(label, style: AppType.strong)),
+              const Icon(Icons.chevron_right, color: Tokens.inkMuted),
+            ]),
+          ),
+        ),
+      );
+}
+
+/// Label and value, aligned like a printed table.
+class ValueRow extends StatelessWidget {
+  const ValueRow(this.label, this.value, {super.key, this.warn = false});
+  final String label;
+  final String value;
+  final bool warn;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: Tokens.s2 + 2),
+        child: Row(children: [
+          Expanded(child: Text(label, style: AppType.body.copyWith(color: Tokens.inkMuted))),
+          const SizedBox(width: Tokens.s3),
+          Expanded(
+            child: Text(value,
+                textAlign: TextAlign.end,
+                style: AppType.heading.copyWith(fontSize: 18, color: warn ? Tokens.caution : Tokens.ink)),
+          ),
+          if (warn) ...[
+            const SizedBox(width: Tokens.s1),
+            const Icon(Icons.warning_amber_rounded, size: 20, color: Tokens.caution),
+          ],
+        ]),
+      );
+}
+
+/// App mark: one heartbeat on an ink square. Drawn in code, so no image asset.
 /// tool/gen_icons.py draws the same shape for the launcher and web icons.
 class AppMark extends StatelessWidget {
   const AppMark({super.key, this.size = 48});
   final double size;
 
   @override
-  Widget build(BuildContext context) => SizedBox(
-        width: size,
-        height: size,
-        child: CustomPaint(painter: _AppMarkPainter()),
+  Widget build(BuildContext context) => SizedBox.square(
+        dimension: size,
+        child: const CustomPaint(painter: _AppMarkPainter()),
       );
 }
 
@@ -300,11 +353,13 @@ const appMarkBeat = [
 ];
 
 class _AppMarkPainter extends CustomPainter {
+  const _AppMarkPainter();
+
   @override
   void paint(Canvas canvas, Size size) {
     final w = size.width;
-    final r = RRect.fromRectAndRadius(Offset.zero & size, Radius.circular(w * 0.28));
-    canvas.drawRRect(r, Paint()..color = Tokens.brand);
+    final r = RRect.fromRectAndRadius(Offset.zero & size, Radius.circular(w * 0.2));
+    canvas.drawRRect(r, Paint()..color = Tokens.ink);
     final p = Path()..moveTo(appMarkBeat.first.$1 * w, appMarkBeat.first.$2 * w);
     for (final (x, y) in appMarkBeat.skip(1)) {
       p.lineTo(x * w, y * w);
@@ -325,61 +380,99 @@ class _AppMarkPainter extends CustomPainter {
 
 /// "ECG-AI KG" wordmark next to the app mark.
 class Wordmark extends StatelessWidget {
-  const Wordmark({super.key, this.markSize = 44, this.fontSize = 22});
+  const Wordmark({super.key, this.markSize = 40});
   final double markSize;
-  final double fontSize;
 
   @override
-  Widget build(BuildContext context) => Semantics(
-        label: 'ECG-AI KG',
-        child: ExcludeSemantics(
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            AppMark(size: markSize),
-            SizedBox(width: markSize * 0.27),
-            Text.rich(
-              const TextSpan(children: [
-                TextSpan(text: 'ECG-AI '),
-                TextSpan(text: 'KG', style: TextStyle(color: Tokens.brand)),
-              ]),
-              style: TextStyle(fontSize: fontSize, fontWeight: FontWeight.w800, color: Tokens.ink),
-            ),
-          ]),
-        ),
-      );
+  Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
+        AppMark(size: markSize),
+        SizedBox(width: markSize * 0.27),
+        Text('ECG-AI KG', style: AppType.heading.copyWith(fontSize: markSize * 0.58)),
+      ]);
 }
 
-/// Segmented progress for the four capture steps, shown under the app bar.
-class StepProgress extends StatelessWidget implements PreferredSizeWidget {
-  const StepProgress({super.key, required this.step, this.total = 4, this.dark = false});
-  final int step;
-  final int total;
+/// Top of every capture step: back, screen title, "Step n of 4" and a segmented bar.
+/// Not an AppBar, because its height has to follow the system font size.
+class FlowHeader extends StatelessWidget {
+  const FlowHeader({super.key, required this.title, this.step, this.dark = false, this.trailing});
+  final String title;
+  final int? step;
+  final bool dark;
+  final Widget? trailing;
+
+  static const total = 4;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final fg = dark ? Colors.white : Tokens.ink;
+    return SafeArea(
+      bottom: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(Tokens.s1, Tokens.s2, Tokens.s4, Tokens.s2),
+        child: Column(children: [
+          Row(children: [
+            IconButton(
+              constraints: const BoxConstraints(minWidth: Tokens.touchMin, minHeight: Tokens.touchMin),
+              icon: Icon(Icons.arrow_back, color: fg),
+              tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+              onPressed: () => Navigator.maybePop(context),
+            ),
+            const SizedBox(width: Tokens.s1),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                if (step != null)
+                  Text(l.stepOf(step!, total),
+                      style: AppType.small.copyWith(color: dark ? Tokens.nightMuted : Tokens.inkMuted)),
+                Semantics(
+                    header: true,
+                    child: FitWords(title, style: AppType.title.copyWith(color: fg), sizes: const [24, 20, 17])),
+              ]),
+            ),
+            ?trailing,
+          ]),
+          if (step != null) ...[
+            const SizedBox(height: Tokens.s2),
+            ExcludeSemantics(
+              child: Padding(
+                padding: const EdgeInsets.only(left: Tokens.s3),
+                child: Row(children: [
+                  for (var i = 1; i <= total; i++) ...[
+                    if (i > 1) const SizedBox(width: Tokens.s1),
+                    Expanded(
+                      child: ColoredBox(
+                        color: i <= step! ? fg : (dark ? Tokens.nightRaised : Tokens.outline),
+                        child: const SizedBox(height: 4),
+                      ),
+                    ),
+                  ],
+                ]),
+              ),
+            ),
+          ],
+        ]),
+      ),
+    );
+  }
+}
+
+/// Bottom area with the main action of a screen, always within thumb reach.
+class BottomActions extends StatelessWidget {
+  const BottomActions({super.key, required this.child, this.dark = false});
+  final Widget child;
   final bool dark;
 
   @override
-  Size get preferredSize => const Size.fromHeight(12);
-
-  @override
-  Widget build(BuildContext context) => ExcludeSemantics(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(Tokens.s4, 0, Tokens.s4, Tokens.s2),
-          child: Row(children: [
-            for (var i = 1; i <= total; i++) ...[
-              if (i > 1) const SizedBox(width: Tokens.s1 + 2),
-              Expanded(
-                child: Container(
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: i <= step
-                        ? (dark ? Colors.white : Tokens.brand)
-                        : (dark ? Colors.white24 : Tokens.outline),
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              ),
-            ],
-          ]),
-        ),
-      );
+  Widget build(BuildContext context) {
+    final g = Tokens.gutter(context);
+    return ColoredBox(
+      color: dark ? Tokens.night : Tokens.page,
+      child: SafeArea(
+        top: false,
+        child: Padding(padding: EdgeInsets.fromLTRB(g, Tokens.s2, g, Tokens.s4), child: child),
+      ),
+    );
+  }
 }
 
 /// Two buttons side by side; stacked (primary on top) when the screen is narrow or the
@@ -391,9 +484,7 @@ class ActionPair extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final mq = MediaQuery.of(context);
-    final narrow = mq.size.width / mq.textScaler.scale(1) < 370;
-    if (narrow) {
+    if (isTight(context)) {
       return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         primary,
         const SizedBox(height: Tokens.s2),
@@ -407,5 +498,3 @@ class ActionPair extends StatelessWidget {
     ]);
   }
 }
-
-String langOf(WidgetRef ref) => ref.watch(settingsProvider).lang;

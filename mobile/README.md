@@ -21,35 +21,40 @@ flutter build web --release      # static build in build/web
 
 Demo links on the web build:
 - `?lang=en|ru|ky` preselects the UI language.
-- `#/home`, `#/new/guide`, `#/case/C-10388` (red), `C-10419` (amber), `C-10427` (green),
+- `#/home`, `#/new/guide`, `#/new/crop`, `#/case/C-10388` (red), `C-10419` (amber), `C-10427` (green),
   `C-10371` (grey) open a screen directly.
 
 ## Flow
 
-Welcome (language, research disclaimer D1) → Home → **New ECG**:
-1. Photo checklist.
-2. Camera with a framing guide. A demo chip picks the sample strip: ST, AF, sinus or poor photo.
-3. Photo check: the trace the app read is drawn over the photo, with a quality verdict and the
-   detected speed, gain, leads and layout. Retake or continue.
-4. Optional patient info. Symptom chips, sex, age band. No name or ID.
+Welcome (language, research disclaimer D1) → Home → **New ECG**. The photo guide opens by itself
+before the first photo of a session, later from "How to take a photo" or the help button.
+1. **Photo.** Simulated camera with a frame; the demo menu picks the sample sheet (ST, AF, sinus
+   or a folded sheet). Phone camera and gallery also work.
+2. **Crop.** Four corners on the ECG grid, moved by dragging or by tap and tap, with a loupe and a
+   live preview of the flattened page. The perspective correction is real, also for the user's own
+   photo. The corner *detection* is a stub and the screen says so (see below).
+3. **Check.** Quality verdict with the reason, the flattened page with or without the trace the
+   app read, detected speed, gain and leads. When the photo is poor, Retake is the main button.
+4. **Patient** (optional). Symptoms, sex, age band. No name or ID.
 
 → Processing, which is on-device and shows its steps → **Result**:
-- an urgency banner (colour, icon and word, plus heart rate),
-- numbered action steps, each with its source,
-- the findings, marked "suspected" where it applies,
-- the mandatory notices (D5, D6, D7),
-- the ECG trace with highlights,
-- the values to check (D8) and the versions (D9),
-- "send to an expert",
-- a fixed disclaimer footer (D2).
+- the level colour across the top with sign, word, headline and heart rate, and the first action
+  step inside it (symptom warning above the step when it applies),
+- the other steps, each with its source,
+- the findings, marked "suspected" where it applies, and the ECG trace, which opens at the first
+  marked place,
+- the mandatory notices (D5, D6, D7), the values to check (D8) and the versions (D9),
+- a fixed footer with the disclaimer (D2) and the main action: send to an expert (red, amber),
+  retake (grey) or done (green). On short screens the action moves to the end of the page and
+  the disclaimer stays fixed.
 
 Also: History (sync state per case), Settings (language, account, data), About (D1, D11,
 limitations). The offline/online chip on Home is a demo toggle.
 
 Working features beyond the mock-up:
 - **Photo input.** "From gallery" on Home and "Use phone camera" on the camera screen both use
-  `image_picker`. The photo appears on the check screen with a demo notice: it is not analysed
-  yet, and the result still comes from the chosen sample.
+  `image_picker`. The photo goes through the crop step and appears flattened on the check screen
+  with a demo notice: it is not analysed yet, and the result still comes from the chosen sample.
 - **PDF export.** The PDF icon on a result builds a one-page A4 report with `pdf` and
   `printing`, then opens the share sheet on Android or downloads it on the web. The report has
   the same content and disclaimers as the screen, a vector ECG trace, and no patient name or ID.
@@ -61,10 +66,11 @@ Working features beyond the mock-up:
 
 - Urgency is never shown by colour alone. Each level has its own colour, icon and word, and
   grey ("no result") is outlined, not filled.
+- Urgency colours are used for results only. A good photo is shown in cobalt, not in green.
 - Low quality or low confidence is never green. Symptoms such as chest pain, breathlessness or
   fainting add a red notice on non-red results.
 - The UI never uses the word "normal". Green means "no urgent pattern".
-- One primary action per screen. Buttons are at least 56 dp tall. Body text is 15–17 sp.
+- One primary action per screen. Buttons are at least 56 dp tall. Body text is 16–18 sp.
 - Noto Sans is bundled (OFL, see `assets/fonts/OFL.txt`) and covers Kyrgyz letters ң ө ү. No
   runtime font downloads.
 
@@ -104,11 +110,24 @@ lib/
   models/ecg_case.dart  EcgCase, Urgency, Finding, ActionStep, notices
   data/demo_cases.dart  the 4 demo scenarios (clinical text lives here, as data)
   theme/                tokens + ThemeData
-  widgets/              EcgPaper (synthetic ECG on 25 mm/s grid), banners, notices
+  widgets/              EcgPaper and TraceViewer, UrgencyMark, shared controls
+  capture/              page_detector.dart (interface + STUB), page_quad.dart (corners,
+                        perspective), photo_view.dart, demo_photo.dart (drawn demo sheets)
   screens/              welcome, home, capture flow, result, history, settings/about
 ```
 
+## Replacing the corner detection stub
+
+`StubPageDetector` in `lib/capture/page_detector.dart` looks at nothing. Implement
+`PageDetector.detect(image)` and return the four grid corners as fractions of the photo size,
+`isStub: false`, and `foldSuspected` when the sheet looks folded. Then change
+`pageDetectorProvider`. The crop screen stays, so the user can always correct the corners. The
+confirmed corners are in `Draft.quad`, ready for the digitiser.
+
 ## Known gaps / next steps
+
+- Automatic corner and fold detection (stub, see above) and correction of speed and gain (the
+  button says that it is not part of the demo).
 
 - A guided live camera with edge detection (`camera` or a document scanner). Today the app
   uses the system camera through `image_picker`.
@@ -117,9 +136,8 @@ lib/
   [ADR 0007](../docs/adr/0007-app-and-backend-stack.md).
 - The model and digitiser (Phase 3). The UI already expects `TechDetails`, findings, a quality
   score and versions.
-- Partial adherence to the vendored `design-system-structure` skill. Most colours are tokens
-  since design v2, but the ECG paper and a few tints are still raw values, and there is no
-  dark theme yet.
+- No dark theme. Tokens are static constants, not a `ThemeExtension`; change that together with a
+  dark theme.
 - A native medical review of the Kyrgyz draft, and a review of all clinical text by a
   cardiologist.
 - Usability test with 3–5 feldshers (IEC 62366-lite, hazard H-06).

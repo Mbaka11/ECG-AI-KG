@@ -32,6 +32,13 @@ A4. ⬜ Do you know whether the MoH's **"Digital FAP" kits (SberMedAI)** or the 
 A5. ⬜ The AF protocol (MoH order No. 626, 2024) has a reference list headed "Uzbekistan 2024".
    Is it an adaptation of an Uzbek protocol, and is it the version in force? *(From
    [research 10](research/10-kr-protocols.md).)*
+A6. ⬜ Can you obtain the **unified emergency-care algorithms and referral routes** that the MoH
+   introduced with UNDP in November 2026 (more than 40, one on acute coronary syndrome)? Do they
+   cover the feldsher level, and are they in force by order? *(Seen only in a
+   [news excerpt](https://www.undp.org/node/613846); from
+   [research 17](research/17-clinical-risk-fusion.md).)*
+A7. ⬜ Do FAPs have a working **blood pressure monitor and pulse oximeter**, and is any rapid
+   troponin test available? *(Decides which fields the detailed form may ask.)*
 
 ## B. Research first — ask only if we find nothing
 
@@ -65,6 +72,34 @@ C7. ⬜ What is a feldsher allowed to do at first contact (aspirin, nitrates, he
 C8. ⬜ Can she, or a Kyrgyz-speaking colleague with a medical background, review the Kyrgyz
     UI draft? *(Procedure and uncertain terms: [KY_REVIEW](translation/KY_REVIEW.md).)*
 
+Questions C9-C19 concern combining symptoms with the ECG
+([research 17](research/17-clinical-risk-fusion.md), [ADR 0008](adr/0008-clinical-profile-fusion.md)).
+Rule numbers (F1-F8) refer to section 7 of that note.
+
+C9. ⬜ The KR NSTE-ACS protocol (2022) has a table of high, medium and low risk (history, pain,
+    signs, ECG, troponin) for patients *with* NSTE-ACS. May we use its high-risk column at first
+    contact, without troponin, to raise the urgency to red?
+C10. ⬜ Are draft rules F1-F8 correct, and is the colour of each one right? In particular: is
+    anginal pain at rest for more than 20 minutes red even when the ECG shows nothing (F2)?
+C11. ⬜ Which systolic blood pressure should count as low (the KR texts give no number; ERC uses
+    <90 mmHg)? What should happen when the pressure was not measured?
+C12. ⬜ Should we ask whether nitroglycerin relieved the pain? The KR table uses it, but the 2021
+    AHA/ACC guideline advises against using it as a diagnostic criterion.
+C13. ⬜ Should SpO2 influence the urgency, and with which limit at which altitude? Healthy Kyrgyz
+    residents at 3,250 m average about 92 %.
+C14. ⬜ When the photo cannot be read (grey) but the symptoms are worrying, may the app show an
+    urgent message based on symptoms alone?
+C15. ⬜ Symptoms plus a network finding of "MI pattern" (recent or old) or "ST/T change": red or
+    yellow with "act first"? We found no source for either.
+C16. ⬜ With a known earlier infarction and an MI pattern, is "the pattern may be old, this does not
+    exclude a new one" the right message? We propose that it never lowers the urgency.
+C17. ⬜ Should diabetes, hypertension, smoking or age change the colour by themselves, or only be
+    passed on in the referral?
+C18. ⬜ What does "act first" inside yellow mean in practice (call now, transport today), and how many
+    unnecessary referrals are acceptable for one missed infarction?
+C19. ⬜ Can a feldsher reliably judge "anginal pain", "cold and clammy" and "lung oedema", and is the
+    order of the questions right for a real visit?
+
 ## D. Answered
 
 | Topic | Answer |
@@ -95,3 +130,8 @@ C8. ⬜ Can she, or a Kyrgyz-speaking colleague with a medical background, revie
    «незадействованный рычаг» и IJMEDRI 2024 «~19 000».
 4. Знаешь ли ты, дошли ли до ФАП **«Цифровые ФАП» (СберМедИИ)** или **телеЭКГ НЦКиТ**?
    (Только если знаешь — это поможет позиционировать приложение как дополнение к ним.)
+5. (A6) Можешь ли ты достать **единые алгоритмы неотложной помощи и маршрутизации**, которые
+   Минздрав вводит вместе с ПРООН (ноябрь 2026, более 40, один — по острому коронарному
+   синдрому)? Касаются ли они фельдшеров и утверждены ли приказом?
+6. (A7) Есть ли в ФАП исправные **тонометр и пульсоксиметр**, и доступен ли какой-либо
+   экспресс-тест на тропонин?

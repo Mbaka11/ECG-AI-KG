@@ -52,8 +52,8 @@ Next: **Phase 2 — spec v2 and design**. See the [project plan](docs/PLAN.md).
 └── README.md
 ```
 
-Code folders (`ml/`, `backend/`, `mobile/`, `admin/`) will be added when their phase
-starts — see the plan.
+Code: `ml/` (models and rules), `mobile/` (app), [`backend/`](backend/README.md) (local analysis server). `admin/`
+will be added when its phase starts — see the plan.
 
 ## Planned stack (from the specification, to be confirmed in Phase 1–2)
 

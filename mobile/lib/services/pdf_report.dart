@@ -42,15 +42,24 @@ Future<Uint8List> buildCasePdf(EcgCase c, AppLocalizations l, String lang) async
             decoration: pw.BoxDecoration(
               color: u.$1,
               borderRadius: pw.BorderRadius.circular(8),
-              border: c.urgency == Urgency.grey ? pw.Border.all(color: PdfColors.grey700, width: 2) : null,
+              // Grey is outlined with dashes, like on the screen.
+              border: c.urgency == Urgency.grey
+                  ? pw.Border.all(color: PdfColors.grey700, width: 2, style: pw.BorderStyle.dashed)
+                  : null,
             ),
-            child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
-              pw.Text(
-                '${_urgencyWord(l, c.urgency).toUpperCase()}${c.heartRate != null ? '   ·   ${l.bpm(c.heartRate!)}' : ''}',
-                style: pw.TextStyle(fontSize: 10, color: u.$2, letterSpacing: 0.8),
+            child: pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+              _mark(c.urgency, u.$2, u.$1),
+              pw.SizedBox(width: 12),
+              pw.Expanded(
+                child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+                  pw.Text(_urgencyWord(l, c.urgency), style: pw.TextStyle(fontSize: 20, color: u.$2)),
+                  pw.SizedBox(height: 2),
+                  pw.Text(
+                    '${c.headline.of(lang)}${c.heartRate != null ? '   ·   ${l.bpm(c.heartRate!)}' : ''}',
+                    style: pw.TextStyle(fontSize: 13, color: u.$2),
+                  ),
+                ]),
               ),
-              pw.SizedBox(height: 4),
-              pw.Text(c.headline.of(lang), style: pw.TextStyle(fontSize: 18, color: u.$2)),
             ]),
           ),
           if (c.symptoms.isNotEmpty) ...[
@@ -58,6 +67,15 @@ Future<Uint8List> buildCasePdf(EcgCase c, AppLocalizations l, String lang) async
             pw.Text('${l.symptomsQ}: ${c.symptoms.map((s) => _symptom(l, s)).join(', ')}',
                 style: const pw.TextStyle(fontSize: 10)),
           ],
+          if (c.overridingSymptoms.isNotEmpty)
+            pw.Container(
+              width: double.infinity,
+              margin: const pw.EdgeInsets.only(top: 8),
+              padding: const pw.EdgeInsets.all(8),
+              decoration: pw.BoxDecoration(border: pw.Border.all(color: PdfColor.fromHex('#B3261E'), width: 1.5)),
+              child: pw.Text(l.symptomsOverride(c.overridingSymptoms.map((s) => _symptom(l, s)).join(', ')),
+                  style: const pw.TextStyle(fontSize: 11)),
+            ),
           _h(l.whatToDo),
           for (var i = 0; i < c.steps.length; i++)
             pw.Padding(
@@ -89,7 +107,9 @@ Future<Uint8List> buildCasePdf(EcgCase c, AppLocalizations l, String lang) async
             ),
           _h(l.ecgTrace),
           _trace(c),
-          pw.SizedBox(height: 6),
+          pw.SizedBox(height: 4),
+          pw.Text(l.demoTrace, style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey700)),
+          pw.SizedBox(height: 4),
           pw.Text(
             '${l.paperSpeed}: ${c.tech.speedMmS ?? '—'} mm/s · ${l.gain}: ${c.tech.gainMmMv ?? '—'} mm/mV · '
             '${l.leadsFound}: ${c.tech.leadsFound} · ${l.layout}: ${c.tech.layout} · '
@@ -115,6 +135,79 @@ pw.Widget _h(String t) => pw.Padding(
       child: pw.Text(t, style: const pw.TextStyle(fontSize: 13)),
     );
 
+/// The urgency sign of the screens (octagon, triangle, circle, dashed square) as vectors, so a
+/// black-and-white print still shows the level.
+pw.Widget _mark(Urgency u, PdfColor shape, PdfColor glyph) {
+  const n = 36.0;
+  return pw.SizedBox(
+    width: n,
+    height: n,
+    child: pw.CustomPaint(
+      size: const PdfPoint(n, n),
+      painter: (canvas, _) {
+        // The PDF y axis points up.
+        void poly(List<(double, double)> pts) {
+          for (final (i, (x, y)) in pts.indexed) {
+            i == 0 ? canvas.moveTo(x * n, y * n) : canvas.lineTo(x * n, y * n);
+          }
+        }
+
+        void bang(double top, double bottom, double dot) {
+          canvas
+            ..drawLine(n / 2, top * n, n / 2, bottom * n)
+            ..strokePath()
+            ..drawEllipse(n / 2, dot * n, n * 0.065, n * 0.065)
+            ..fillPath();
+        }
+
+        canvas
+          ..setLineCap(PdfLineCap.round)
+          ..setFillColor(shape)
+          ..setStrokeColor(glyph)
+          ..setLineWidth(n * 0.11);
+        switch (u) {
+          case Urgency.red:
+            poly(const [(0.3, 0), (0.7, 0), (1, 0.3), (1, 0.7), (0.7, 1), (0.3, 1), (0, 0.7), (0, 0.3)]);
+            canvas
+              ..fillPath()
+              ..setFillColor(glyph);
+            bang(0.76, 0.46, 0.25);
+          case Urgency.amber:
+            poly(const [(0.5, 1), (1, 0.08), (0, 0.08)]);
+            canvas
+              ..fillPath()
+              ..setFillColor(glyph);
+            bang(0.66, 0.42, 0.22);
+          case Urgency.green:
+            canvas
+              ..drawEllipse(n / 2, n / 2, n / 2, n / 2)
+              ..fillPath();
+            poly(const [(0.28, 0.48), (0.43, 0.33), (0.72, 0.65)]);
+            canvas.strokePath();
+          case Urgency.grey:
+            canvas
+              ..setStrokeColor(shape)
+              ..setLineCap(PdfLineCap.butt)
+              ..setLineWidth(2)
+              ..setLineDashPattern([5, 3])
+              ..drawRect(1, 1, n - 2, n - 2)
+              ..strokePath()
+              ..setLineDashPattern()
+              ..setLineCap(PdfLineCap.round)
+              ..setLineWidth(n * 0.09)
+              // A question mark: hook, stem, dot.
+              ..moveTo(0.36 * n, 0.66 * n)
+              ..curveTo(0.36 * n, 0.88 * n, 0.66 * n, 0.88 * n, 0.66 * n, 0.66 * n)
+              ..curveTo(0.66 * n, 0.52 * n, 0.5 * n, 0.54 * n, 0.5 * n, 0.38 * n)
+              ..strokePath()
+              ..drawEllipse(n / 2, 0.22 * n, n * 0.06, n * 0.06)
+              ..fillPath();
+        }
+      },
+    ),
+  );
+}
+
 /// 10 s of lead II on a 25 mm/s, 10 mm/mV grid, drawn as vectors.
 pw.Widget _trace(EcgCase c) {
   const seconds = 10.0, mmW = 250.0, mmH = 30.0;
@@ -133,7 +226,7 @@ pw.Widget _trace(EcgCase c) {
           canvas.drawRect(0, 0, w, h);
           canvas.fillPath();
           for (final (a, b) in c.highlights) {
-            canvas.setFillColor(PdfColor.fromHex('#E9E1F6'));
+            canvas.setFillColor(PdfColor.fromHex('#E1E8FB'));
             canvas.drawRect(a * 25 * k, 0, (b - a) * 25 * k, h);
             canvas.fillPath();
           }

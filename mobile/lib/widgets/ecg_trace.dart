@@ -2,13 +2,21 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../l10n/app_localizations.dart';
+import '../theme/tokens.dart';
+
 /// Rhythm patterns used to draw demo traces. These are synthetic shapes for the
 /// UI prototype only; they are not clinical examples.
 enum DemoRhythm { sinus, sinusTachy, sinusBrady, af, stElevation, noisy }
 
-/// Generates a synthetic single-lead ECG (mV) sampled at [fs] Hz.
-List<double> synthEcg(DemoRhythm rhythm,
-    {double seconds = 10, int fs = 250, int seed = 7}) {
+final _synthCache = <(DemoRhythm, double, int, int), List<double>>{};
+
+/// Generates a synthetic single-lead ECG (mV) sampled at [fs] Hz. Cached: the same trace is
+/// drawn on several screens and on every repaint.
+List<double> synthEcg(DemoRhythm rhythm, {double seconds = 10, int fs = 250, int seed = 7}) =>
+    _synthCache[(rhythm, seconds, fs, seed)] ??= _synth(rhythm, seconds, fs, seed);
+
+List<double> _synth(DemoRhythm rhythm, double seconds, int fs, int seed) {
   final rnd = math.Random(seed);
   final n = (seconds * fs).round();
   final out = List<double>.filled(n, 0);
@@ -71,7 +79,7 @@ List<double> synthEcg(DemoRhythm rhythm,
   return out;
 }
 
-/// Standard ECG paper with a trace drawn at 25 mm/s and 10 mm/mV.
+/// ECG paper with a trace drawn at 25 mm/s and 10 mm/mV.
 class EcgPaper extends StatelessWidget {
   const EcgPaper({
     super.key,
@@ -80,9 +88,9 @@ class EcgPaper extends StatelessWidget {
     this.pxPerMm = 4,
     this.heightMm = 30,
     this.highlights = const [],
-    this.traceColor,
-    this.showPaper = true,
     this.leadLabel,
+    this.traceColor = Tokens.ink,
+    this.progress = 1,
   });
 
   final DemoRhythm rhythm;
@@ -90,32 +98,49 @@ class EcgPaper extends StatelessWidget {
   final double pxPerMm;
   final double heightMm;
 
-  /// Time ranges (seconds) to highlight as "look here".
+  /// Time ranges (seconds) to mark as "look here".
   final List<(double, double)> highlights;
-  final Color? traceColor;
-  final bool showPaper;
   final String? leadLabel;
+  final Color traceColor;
+
+  /// 0..1: part of the trace already drawn (processing screen).
+  final double progress;
 
   @override
-  Widget build(BuildContext context) {
-    final width = seconds * 25 * pxPerMm;
-    final height = heightMm * pxPerMm;
-    return SizedBox(
-      width: width,
-      height: height,
-      child: CustomPaint(
-        painter: _EcgPainter(
-          samples: synthEcg(rhythm, seconds: seconds),
-          pxPerMm: pxPerMm,
-          highlights: highlights,
-          traceColor: traceColor ?? const Color(0xFF1B1B1F),
-          showPaper: showPaper,
-          leadLabel: leadLabel,
-          highlightColor: Theme.of(context).colorScheme.tertiary,
+  Widget build(BuildContext context) => SizedBox(
+        width: seconds * 25 * pxPerMm,
+        height: heightMm * pxPerMm,
+        child: CustomPaint(
+          painter: _EcgPainter(
+            samples: synthEcg(rhythm, seconds: seconds),
+            pxPerMm: pxPerMm,
+            highlights: highlights,
+            leadLabel: leadLabel,
+            traceColor: traceColor,
+            progress: progress,
+          ),
         ),
-      ),
-    );
+      );
+}
+
+void _paintHighlights(Canvas canvas, Size size, List<(double, double)> ranges, double pxPerSec, double bar) {
+  for (final (a, b) in ranges) {
+    final r = Rect.fromLTRB(a * pxPerSec, 0, b * pxPerSec, size.height);
+    canvas.drawRect(r, Paint()..color = Tokens.reading.withValues(alpha: 0.10));
+    canvas.drawRect(Rect.fromLTWH(r.left, 0, r.width, bar), Paint()..color = Tokens.reading);
+    canvas.drawRect(Rect.fromLTWH(r.left, size.height - bar, r.width, bar), Paint()..color = Tokens.reading);
   }
+}
+
+Path _tracePath(List<double> samples, double pxPerSec, double pxPerMv, double base, double h, [double part = 1]) {
+  final path = Path();
+  final n = (samples.length * part).round();
+  for (var i = 0; i < n; i++) {
+    final x = i / _EcgPainter.fs * pxPerSec;
+    final y = (base - samples[i] * pxPerMv).clamp(1.0, h - 1);
+    i == 0 ? path.moveTo(x, y) : path.lineTo(x, y);
+  }
+  return path;
 }
 
 class _EcgPainter extends CustomPainter {
@@ -124,8 +149,7 @@ class _EcgPainter extends CustomPainter {
     required this.pxPerMm,
     required this.highlights,
     required this.traceColor,
-    required this.showPaper,
-    required this.highlightColor,
+    required this.progress,
     this.leadLabel,
   });
 
@@ -133,76 +157,231 @@ class _EcgPainter extends CustomPainter {
   final double pxPerMm;
   final List<(double, double)> highlights;
   final Color traceColor;
-  final bool showPaper;
-  final Color highlightColor;
+  final double progress;
   final String? leadLabel;
 
   static const fs = 250;
 
   @override
   void paint(Canvas canvas, Size size) {
-    if (showPaper) {
-      canvas.drawRect(Offset.zero & size, Paint()..color = const Color(0xFFFFF6F5));
-      final minor = Paint()
-        ..color = const Color(0xFFF5C6C4)
-        ..strokeWidth = 0.5;
-      final major = Paint()
-        ..color = const Color(0xFFE59894)
-        ..strokeWidth = 1;
-      for (var mm = 0; mm * pxPerMm <= size.width; mm++) {
-        final x = mm * pxPerMm;
-        canvas.drawLine(Offset(x, 0), Offset(x, size.height), mm % 5 == 0 ? major : minor);
-      }
-      for (var mm = 0; mm * pxPerMm <= size.height; mm++) {
-        final y = mm * pxPerMm;
-        canvas.drawLine(Offset(0, y), Offset(size.width, y), mm % 5 == 0 ? major : minor);
-      }
+    canvas.drawRect(Offset.zero & size, Paint()..color = Tokens.paper);
+    final minor = Paint()
+      ..color = Tokens.gridMinor
+      ..strokeWidth = 0.6;
+    final major = Paint()
+      ..color = Tokens.gridMajor
+      ..strokeWidth = 1;
+    for (var mm = 0; mm * pxPerMm <= size.width; mm++) {
+      final x = mm * pxPerMm;
+      canvas.drawLine(Offset(x, 0), Offset(x, size.height), mm % 5 == 0 ? major : minor);
+    }
+    for (var mm = 0; mm * pxPerMm <= size.height; mm++) {
+      final y = mm * pxPerMm;
+      canvas.drawLine(Offset(0, y), Offset(size.width, y), mm % 5 == 0 ? major : minor);
     }
 
     final pxPerSec = 25 * pxPerMm;
-    for (final (a, b) in highlights) {
-      final r = Rect.fromLTRB(a * pxPerSec, 0, b * pxPerSec, size.height);
-      canvas.drawRect(r, Paint()..color = highlightColor.withValues(alpha: 0.16));
-      canvas.drawRect(
-          r,
-          Paint()
-            ..color = highlightColor
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 1.5);
-    }
-
-    final baseline = size.height * 0.6;
-    final pxPerMv = 10 * pxPerMm;
-    final path = Path();
-    for (var i = 0; i < samples.length; i++) {
-      final x = i / fs * pxPerSec;
-      final y = (baseline - samples[i] * pxPerMv).clamp(1.0, size.height - 1);
-      if (i == 0) {
-        path.moveTo(x, y);
-      } else {
-        path.lineTo(x, y);
-      }
-    }
+    _paintHighlights(canvas, size, highlights, pxPerSec, 4);
+    final base = size.height * 0.62;
     canvas.drawPath(
-        path,
+        _tracePath(samples, pxPerSec, 10 * pxPerMm, base, size.height, progress),
         Paint()
           ..color = traceColor
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.6
+          ..strokeWidth = 2
           ..strokeJoin = StrokeJoin.round);
+    if (progress > 0 && progress < 1) {
+      final i = (samples.length * progress).round().clamp(1, samples.length) - 1;
+      canvas.drawCircle(Offset(i / fs * pxPerSec, base - samples[i] * 10 * pxPerMm), 5, Paint()..color = traceColor);
+    }
 
     if (leadLabel != null) {
       final tp = TextPainter(
-        text: TextSpan(
-            text: leadLabel,
-            style: TextStyle(color: traceColor, fontSize: 12, fontWeight: FontWeight.w600)),
+        text: TextSpan(text: leadLabel, style: AppType.print.copyWith(fontSize: 16)),
         textDirection: TextDirection.ltr,
       )..layout();
-      tp.paint(canvas, const Offset(6, 4));
+      tp.paint(canvas, const Offset(8, 8));
     }
   }
 
   @override
   bool shouldRepaint(covariant _EcgPainter old) =>
-      old.samples != samples || old.highlights != highlights;
+      old.samples != samples ||
+      old.highlights != highlights ||
+      old.progress != progress ||
+      old.pxPerMm != pxPerMm ||
+      old.traceColor != traceColor;
+}
+
+/// The result trace: a full-width strip that opens at the first marked place, and under it
+/// the whole 10 s with a window that shows (and moves) the visible part.
+class TraceViewer extends StatefulWidget {
+  const TraceViewer({super.key, required this.rhythm, required this.highlights});
+  final DemoRhythm rhythm;
+  final List<(double, double)> highlights;
+
+  static const seconds = 10.0;
+
+  @override
+  State<TraceViewer> createState() => _TraceViewerState();
+}
+
+class _TraceViewerState extends State<TraceViewer> {
+  static const _pxPerMm = 4.2;
+  static const _width = TraceViewer.seconds * 25 * _pxPerMm;
+  ScrollController? _scroll;
+
+  @override
+  void dispose() {
+    _scroll?.dispose();
+    super.dispose();
+  }
+
+  double _max(double view) => math.max(0, _width - view);
+
+  /// Centre the first marked place, unless the mark covers the whole strip.
+  double _start(double view) {
+    if (widget.highlights.isEmpty) return 0;
+    final (a, b) = widget.highlights.first;
+    return ((a + b) / 2 / TraceViewer.seconds * _width - view / 2).clamp(0, _max(view));
+  }
+
+  void _jump(double x, double view) =>
+      _scroll!.jumpTo((x / view * _width - view / 2).clamp(0, _max(view)));
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    return LayoutBuilder(builder: (context, box) {
+      final view = box.maxWidth;
+      _scroll ??= ScrollController(
+          initialScrollOffset:
+              widget.highlights.any((h) => h.$2 - h.$1 >= TraceViewer.seconds) ? 0 : _start(view));
+      return Semantics(
+        image: true,
+        label: '${l.ecgTrace}. ${l.demoTrace}',
+        child: ExcludeSemantics(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            SingleChildScrollView(
+              controller: _scroll,
+              scrollDirection: Axis.horizontal,
+              child: EcgPaper(
+                rhythm: widget.rhythm,
+                pxPerMm: _pxPerMm,
+                heightMm: 34,
+                highlights: widget.highlights,
+                leadLabel: 'II',
+              ),
+            ),
+            if (_max(view) > 0)
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTapDown: (d) => _jump(d.localPosition.dx, view),
+                onHorizontalDragUpdate: (d) => _jump(d.localPosition.dx, view),
+                child: SizedBox(
+                  height: Tokens.touchMin,
+                  child: CustomPaint(
+                    painter: _OverviewPainter(
+                      samples: synthEcg(widget.rhythm),
+                      highlights: widget.highlights,
+                      scroll: _scroll!,
+                      visible: view / _width,
+                    ),
+                  ),
+                ),
+              ),
+          ]),
+        ),
+      );
+    });
+  }
+}
+
+class _OverviewPainter extends CustomPainter {
+  _OverviewPainter({required this.samples, required this.highlights, required this.scroll, required this.visible})
+      : super(repaint: scroll);
+  final List<double> samples;
+  final List<(double, double)> highlights;
+  final ScrollController scroll;
+  final double visible;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.drawRect(Offset.zero & size, Paint()..color = Tokens.band);
+    final pxPerSec = size.width / TraceViewer.seconds;
+    _paintHighlights(canvas, size, highlights, pxPerSec, 2);
+    canvas.drawPath(
+        _tracePath(samples, pxPerSec, size.height * 0.42, size.height * 0.66, size.height),
+        Paint()
+          ..color = Tokens.inkMuted
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1);
+    final at = scroll.hasClients ? scroll.offset : scroll.initialScrollOffset;
+    final w = size.width * visible;
+    final left = (at / (_TraceViewerState._width) * size.width).clamp(0.0, size.width - w);
+    canvas.drawRRect(
+        RRect.fromRectAndRadius(Rect.fromLTWH(left, 0, w, size.height).deflate(1.5), const Radius.circular(4)),
+        Paint()
+          ..color = Tokens.ink
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.5);
+  }
+
+  @override
+  bool shouldRepaint(covariant _OverviewPainter old) =>
+      old.samples != samples || old.visible != visible || old.highlights != highlights;
+}
+
+/// Full-screen trace with pinch zoom, for checking against the paper.
+class TraceFullScreen extends StatelessWidget {
+  const TraceFullScreen({super.key, required this.rhythm, required this.highlights});
+  final DemoRhythm rhythm;
+  final List<(double, double)> highlights;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    return Scaffold(
+      backgroundColor: Tokens.night,
+      body: SafeArea(
+        child: Column(children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(Tokens.s4, Tokens.s2, Tokens.s2, Tokens.s2),
+            child: Row(children: [
+              Expanded(
+                child: Text('${l.ecgTrace} · ${l.demoTrace}', style: AppType.strong.copyWith(color: Colors.white)),
+              ),
+              TextButton.icon(
+                style: TextButton.styleFrom(foregroundColor: Colors.white),
+                onPressed: () => Navigator.pop(context),
+                icon: const Icon(Icons.close),
+                label: Text(l.close),
+              ),
+            ]),
+          ),
+          Expanded(
+            child: Semantics(
+              image: true,
+              label: l.ecgTrace,
+              child: LayoutBuilder(
+                builder: (context, box) => InteractiveViewer(
+                  constrained: false,
+                  minScale: 0.3,
+                  maxScale: 4,
+                  boundaryMargin: const EdgeInsets.all(Tokens.s7),
+                  child: SizedBox(
+                    height: box.maxHeight,
+                    child: Center(
+                      child: EcgPaper(
+                          rhythm: rhythm, pxPerMm: 7, heightMm: 40, highlights: highlights, leadLabel: 'II'),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ]),
+      ),
+    );
+  }
 }

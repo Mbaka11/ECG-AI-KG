@@ -98,6 +98,11 @@ class EcgCase {
   /// Mandatory notices (D5, D6, D7) shown on the result screen.
   final List<Notice> extraNotices;
 
+  /// Serious symptoms that must be shown above a non-red result (red already says "act now").
+  Set<Symptom> get overridingSymptoms => urgency == Urgency.red
+      ? const {}
+      : symptoms.intersection(const {Symptom.chestPain, Symptom.breathless, Symptom.fainting});
+
   EcgCase copyWith({
     String? id,
     DateTime? createdAt,
