@@ -7,6 +7,7 @@ which also has Jupyter: `python -m jupyter lab notebooks/`. A GPU makes them fas
 | Notebook | What it shows |
 |---|---|
 | `03_digitiser_walkthrough.ipynb` | The ECG-Digitiser CNN (U-Net): architecture, filters, feature maps, per-pixel probabilities, uncertainty on a page vs a photo, occlusion test. Uses only a public PTB-XL page and a simulated photo. |
+| `04_phone_photos.ipynb` | 149 real phone photos of the print pack: automatic crop, colour vs grey vs black and white, results per condition, failures. Needs the outputs of `ml/digitise` (see its README, section C). |
 
 Rendered copies (with outputs) can be made with
 `python -m jupyter nbconvert --to html --execute <notebook> --output-dir data/notebooks_html` (git-ignored).
