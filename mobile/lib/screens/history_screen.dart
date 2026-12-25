@@ -8,6 +8,18 @@ import '../models/ecg_case.dart';
 import '../state/app_state.dart';
 import '../theme/tokens.dart';
 import '../widgets/common.dart';
+import '../widgets/urgency.dart';
+
+/// "Today", "Yesterday" or the date.
+String dayLabel(AppLocalizations l, String lang, DateTime t) {
+  final now = DateTime.now();
+  final days = DateTime.utc(now.year, now.month, now.day).difference(DateTime.utc(t.year, t.month, t.day)).inDays;
+  return switch (days) {
+    0 => l.today,
+    1 => l.yesterday,
+    _ => DateFormat('d MMMM', lang).format(t),
+  };
+}
 
 class HistoryScreen extends ConsumerWidget {
   const HistoryScreen({super.key});
@@ -15,75 +27,79 @@ class HistoryScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l = AppLocalizations.of(context);
+    final lang = langOf(ref);
     final cases = ref.watch(casesProvider);
+    final g = Tokens.gutter(context);
+    String? day;
     return Scaffold(
-      appBar: AppBar(title: Text(l.history)),
-      body: ListView(
-        padding: Tokens.pagePadding,
-        children: [
-          Row(children: [
-            const Icon(Icons.phone_android, size: 18, color: Tokens.inkMuted),
-            const SizedBox(width: Tokens.s2),
-            Expanded(
-                child: Text(l.historyHint, style: const TextStyle(fontSize: 14, color: Tokens.inkMuted))),
-          ]),
-          const SizedBox(height: Tokens.s4),
-          if (cases.isEmpty)
-            Card(child: EmptyState(icon: Icons.monitor_heart_outlined, text: l.noCases)),
-          for (final c in cases) ...[CaseTile(c: c), const SizedBox(height: Tokens.s2)],
-        ],
+      body: SafeArea(
+        child: ListView(
+          padding: EdgeInsets.fromLTRB(g, Tokens.s4, g, Tokens.s5),
+          children: [
+            Semantics(header: true, child: Text(l.history, style: AppType.title)),
+            const SizedBox(height: Tokens.s1),
+            Text(l.historyHint, style: AppType.small),
+            if (cases.isEmpty) EmptyState(text: l.noCases),
+            for (final c in cases) ...[
+              if (day != (day = dayLabel(l, lang, c.createdAt))) SectionTitle(day, top: Tokens.s5),
+              const Divider(),
+              CaseRow(c: c),
+            ],
+          ],
+        ),
       ),
     );
   }
 }
 
-/// One case in a list: urgency colour + icon + word, headline, date, patient, sync state.
-class CaseTile extends ConsumerWidget {
-  const CaseTile({super.key, required this.c});
+/// One case in a list: sign + word in the level colour, headline, time, patient, and whether
+/// it was sent, in words.
+class CaseRow extends ConsumerWidget {
+  const CaseRow({super.key, required this.c, this.showDay = false});
   final EcgCase c;
+  final bool showDay;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l = AppLocalizations.of(context);
     final lang = langOf(ref);
-    final when = DateFormat('d MMM, HH:mm', lang).format(c.createdAt);
-    final who = [
-      if (c.sex != null) c.sex == 'f' ? l.sexF : l.sexM,
-      if (c.age != null) l.ageYears(c.age!),
-    ].join(', ');
     final (syncIcon, syncText) = switch (c.sync) {
       SyncState.synced => (Icons.cloud_done_outlined, l.syncSynced),
-      SyncState.pending => (Icons.cloud_upload_outlined, l.syncPending),
+      SyncState.pending => (Icons.schedule_send_outlined, l.syncPending),
       SyncState.localOnly => (Icons.phone_android, l.syncLocal),
     };
-    return Card(
-      clipBehavior: Clip.antiAlias,
+    final meta = [
+      if (showDay) dayLabel(l, lang, c.createdAt),
+      DateFormat.Hm(lang).format(c.createdAt),
+      if (c.sex != null) c.sex == 'f' ? l.sexF : l.sexM,
+      if (c.age != null) l.ageYears(c.age!),
+    ].join(' · ');
+    return Semantics(
+      button: true,
       child: InkWell(
         onTap: () => context.push('/case/${c.id}'),
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(Tokens.s3, Tokens.s3, Tokens.s2, Tokens.s3),
-          child: Row(children: [
-            UrgencyChip(urgency: c.urgency),
-            const SizedBox(width: Tokens.s3),
+          padding: const EdgeInsets.symmetric(vertical: Tokens.s3),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Padding(padding: const EdgeInsets.only(top: 2), child: UrgencyMark(c.urgency, size: 40)),
+            const SizedBox(width: Tokens.s4),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                UrgencyTag(urgency: c.urgency),
-                const SizedBox(height: 2),
-                Text(c.headline.of(lang),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, height: 1.3)),
+                Text(urgencyLabel(l, c.urgency),
+                    style: AppType.heading.copyWith(fontSize: 18, color: Tokens.urgency(c.urgency).onSoft)),
+                Text(c.headline.of(lang), style: AppType.body),
                 const SizedBox(height: Tokens.s1),
-                Text([when, if (who.isNotEmpty) who].join(' · '),
-                    style: const TextStyle(fontSize: 13, color: Tokens.inkMuted)),
+                Text(meta, style: AppType.small),
+                Row(children: [
+                  Icon(syncIcon, size: 16, color: Tokens.inkMuted),
+                  const SizedBox(width: Tokens.s1),
+                  Expanded(child: Text(syncText, style: AppType.small)),
+                ]),
               ]),
             ),
-            Tooltip(
-              message: syncText,
-              child: Padding(
-                padding: const EdgeInsets.all(Tokens.s2),
-                child: Icon(syncIcon, size: 20, color: Tokens.inkMuted, semanticLabel: syncText),
-              ),
+            const Padding(
+              padding: EdgeInsets.only(top: Tokens.s2),
+              child: Icon(Icons.chevron_right, color: Tokens.inkMuted),
             ),
           ]),
         ),

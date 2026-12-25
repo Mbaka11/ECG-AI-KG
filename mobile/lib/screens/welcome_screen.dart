@@ -9,7 +9,8 @@ import '../widgets/common.dart';
 import '../widgets/ecg_trace.dart';
 import 'settings_screen.dart' show LanguagePicker;
 
-/// First launch: language + research disclaimer (D1) with acknowledgement.
+/// First launch: language first (so the rest can be read), then what the app does, then the
+/// research disclaimer (D1) with acknowledgement.
 class WelcomeScreen extends ConsumerStatefulWidget {
   const WelcomeScreen({super.key});
 
@@ -23,91 +24,71 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
-    final t = Theme.of(context).textTheme;
+    final g = Tokens.gutter(context);
+    final side = EdgeInsets.symmetric(horizontal: g);
+    final start = FilledButton(
+      onPressed: _agree
+          ? () {
+              ref.read(settingsProvider.notifier).acknowledge();
+              context.go('/home');
+            }
+          : null,
+      child: Text(l.start),
+    );
     return Scaffold(
       body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(Tokens.s5 - 4, Tokens.s5, Tokens.s5 - 4, Tokens.s5),
-          children: [
-            const Align(alignment: Alignment.centerLeft, child: Wordmark()),
+        child: SingleChildScrollView(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            const SizedBox(height: Tokens.s4),
+            Padding(
+              padding: side,
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Wordmark(),
+                const SizedBox(height: Tokens.s4),
+                const LanguagePicker(),
+              ]),
+            ),
             const SizedBox(height: Tokens.s5),
-            Container(
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(Tokens.radiusLarge),
-                border: Border.all(color: const Color(0xFFF1C9C6)),
-              ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(Tokens.radiusLarge - 1),
-                child: const SizedBox(
-                  height: 110,
-                  child: SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    physics: NeverScrollableScrollPhysics(),
-                    child: EcgPaper(rhythm: DemoRhythm.sinus, seconds: 5, pxPerMm: 3.4, heightMm: 32),
-                  ),
+            ExcludeSemantics(
+              child: SizedBox(
+                height: 104,
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  physics: const NeverScrollableScrollPhysics(),
+                  child: Stack(children: [
+                    const EcgPaper(rhythm: DemoRhythm.sinus, seconds: 10, pxPerMm: 4, heightMm: 26),
+                    Positioned(left: 8, bottom: 6, child: Text(l.demoTrace, style: AppType.print)),
+                  ]),
                 ),
               ),
             ),
             const SizedBox(height: Tokens.s5),
-            Text(l.welcomeTitle, style: t.headlineSmall),
-            const SizedBox(height: Tokens.s2),
-            Text(l.welcomeBody, style: t.bodyLarge?.copyWith(color: Tokens.inkMuted)),
-            const SizedBox(height: Tokens.s5),
-            Text(l.chooseLanguage, style: t.titleMedium),
-            const SizedBox(height: Tokens.s2),
-            const LanguagePicker(),
-            if (ref.watch(settingsProvider).lang == 'ky') ...[
-              const SizedBox(height: Tokens.s3),
-              NoticeBox(text: l.kyDraftNote, icon: Icons.translate),
-            ],
-            const SizedBox(height: Tokens.s5),
-            Container(
-              padding: const EdgeInsets.all(Tokens.s4),
-              decoration: BoxDecoration(
-                color: Tokens.research,
-                borderRadius: BorderRadius.circular(Tokens.radius),
-                border: Border.all(color: Tokens.caution.withValues(alpha: 0.35)),
-              ),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Row(children: [
-                  const Icon(Icons.science_outlined, color: Tokens.caution),
-                  const SizedBox(width: Tokens.s2),
-                  Expanded(child: Text(l.researchTitle, style: t.titleMedium?.copyWith(fontWeight: FontWeight.w700))),
-                ]),
+            Padding(
+              padding: side,
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Semantics(header: true, child: Text(l.welcomeTitle, style: AppType.title)),
                 const SizedBox(height: Tokens.s2),
-                Text(l.disclaimerFirstLaunch, style: t.bodyMedium?.copyWith(fontSize: 16)),
+                Text(l.welcomeBody, style: AppType.body),
+                const SizedBox(height: Tokens.s5),
+                Container(
+                  padding: const EdgeInsets.all(Tokens.s4),
+                  decoration: BoxDecoration(
+                      color: Tokens.cautionSoft, borderRadius: BorderRadius.circular(Tokens.radius)),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(l.researchTitle, style: AppType.heading.copyWith(color: Tokens.caution)),
+                    const SizedBox(height: Tokens.s1),
+                    Text(l.disclaimerFirstLaunch, style: AppType.body),
+                  ]),
+                ),
+                const SizedBox(height: Tokens.s3),
+                CheckTile(label: l.iUnderstand, value: _agree, onChanged: (v) => setState(() => _agree = v)),
+                const SizedBox(height: Tokens.s4),
               ]),
             ),
-            const SizedBox(height: Tokens.s3),
-            // The whole row is the tap target for the acknowledgement.
-            Material(
-              color: _agree ? Tokens.brandSoft : Tokens.card,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(Tokens.radius),
-                side: BorderSide(color: _agree ? Tokens.brand : Tokens.control, width: 1.5),
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: CheckboxListTile(
-                value: _agree,
-                onChanged: (v) => setState(() => _agree = v ?? false),
-                controlAffinity: ListTileControlAffinity.leading,
-                contentPadding: const EdgeInsets.symmetric(horizontal: Tokens.s2),
-                title: Text(l.iUnderstand, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
-              ),
-            ),
-            const SizedBox(height: Tokens.s4),
-            FilledButton(
-              onPressed: _agree
-                  ? () {
-                      ref.read(settingsProvider.notifier).acknowledge();
-                      context.go('/home');
-                    }
-                  : null,
-              child: Text(l.start),
-            ),
-          ],
+          ]),
         ),
       ),
+      bottomNavigationBar: BottomActions(child: start),
     );
   }
 }

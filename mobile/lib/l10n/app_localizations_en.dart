@@ -26,9 +26,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Take a photo of a paper ECG. The app shows how urgent it may be and what to do next. It works without internet.';
 
   @override
-  String get chooseLanguage => 'Language';
-
-  @override
   String get researchTitle => 'Research prototype';
 
   @override
@@ -42,13 +39,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get start => 'Start';
 
   @override
-  String get homeGreeting => 'What do you need?';
-
-  @override
   String get newEcg => 'New ECG';
 
   @override
-  String get newEcgSub => 'Take a photo of the strip';
+  String get newEcgSub => 'Photograph the paper ECG';
 
   @override
   String get fromGallery => 'From gallery';
@@ -97,37 +91,56 @@ class AppLocalizationsEn extends AppLocalizations {
   String get guideTitle => 'Before the photo';
 
   @override
-  String get tipFlat => 'Paper flat';
+  String get tipFlat => 'Flatten the sheet';
 
   @override
-  String get tipFlatSub => 'Smooth out folds. Put it on a table.';
+  String get tipFlatSub =>
+      'A fold hides the trace. This is the main reason a photo cannot be read.';
+
+  @override
+  String get tipDark => 'Plain dark background';
+
+  @override
+  String get tipDarkSub => 'Put the sheet on a dark table or cloth.';
+
+  @override
+  String get tipCorners => 'All four corners visible';
+
+  @override
+  String get tipCornersSub =>
+      'Turn the sheet sideways. Hold the phone straight above it.';
 
   @override
   String get tipLight => 'Good light, no shadow';
 
   @override
-  String get tipLightSub => 'Daylight is best. Avoid flash glare.';
-
-  @override
-  String get tipWhole => 'Whole strip in the frame';
-
-  @override
-  String get tipWholeSub => 'Include the edges and the printed text.';
-
-  @override
-  String get tipAbove => 'Phone straight above';
-
-  @override
-  String get tipAboveSub => 'Hold the phone parallel to the paper.';
+  String get tipLightSub =>
+      'Daylight, no flash. Keep the colour: no black-and-white filter.';
 
   @override
   String get openCamera => 'Open camera';
 
   @override
-  String get cameraHint => 'Fit the strip inside the frame';
+  String get cameraHint => 'All four corners inside the frame';
 
   @override
   String get takePhoto => 'Take photo';
+
+  @override
+  String get hintFlat => 'Flat';
+
+  @override
+  String get hintDark => 'Dark background';
+
+  @override
+  String get hintSideways => 'Sideways';
+
+  @override
+  String get gallery => 'Gallery';
+
+  @override
+  String get photoUnreadable =>
+      'This photo could not be opened. Choose another one.';
 
   @override
   String get sampleSt => 'Demo: ST';
@@ -139,7 +152,76 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sampleSinus => 'Demo: sinus';
 
   @override
-  String get samplePoor => 'Demo: poor photo';
+  String get samplePoor => 'Demo: folded sheet';
+
+  @override
+  String get cropTitle => 'Check the corners';
+
+  @override
+  String get cropHelp =>
+      'The four points must sit on the corners of the ECG grid. Drag a point, or tap it and then tap the right place.';
+
+  @override
+  String get cropStub =>
+      'Demo: the app does not look for the corners yet. This is only a starting position.';
+
+  @override
+  String get cropReset => 'Reset';
+
+  @override
+  String get cropPreview => 'Flattened page';
+
+  @override
+  String get cropInvalid =>
+      'The points are in the wrong order. Move them back to the corners.';
+
+  @override
+  String get cornerTl => 'Top left corner';
+
+  @override
+  String get cornerTr => 'Top right corner';
+
+  @override
+  String get cornerBr => 'Bottom right corner';
+
+  @override
+  String get cornerBl => 'Bottom left corner';
+
+  @override
+  String get foldAsk =>
+      'Folded or curled paper? Flatten it and take the photo again.';
+
+  @override
+  String get qualityFold =>
+      'A fold hides part of the trace. Flatten the sheet, then retake the photo.';
+
+  @override
+  String get viewPaper => 'Paper';
+
+  @override
+  String get viewReading => 'App reading';
+
+  @override
+  String get correctDemo =>
+      'Correcting the values is not part of this demo yet.';
+
+  @override
+  String get demoTrace => 'Demo: synthetic ECG';
+
+  @override
+  String get enlarge => 'Enlarge';
+
+  @override
+  String get close => 'Close';
+
+  @override
+  String get today => 'Today';
+
+  @override
+  String get yesterday => 'Yesterday';
+
+  @override
+  String get caseNotFound => 'This case is not on this phone.';
 
   @override
   String get checkTitle => 'Check the photo';
@@ -152,9 +234,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get qualityPoor => 'The photo is hard to read. Please retake it.';
-
-  @override
-  String get detected => 'Detected';
 
   @override
   String get paperSpeed => 'Paper speed';
@@ -267,9 +346,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Demo: this photo is not analysed yet. The result uses the sample strip chosen below.';
 
   @override
-  String get demoSample => 'Demo sample';
-
-  @override
   String get urgencyRed => 'Urgent — act now';
 
   @override
@@ -307,9 +383,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sendToExpert => 'Send to an expert';
-
-  @override
-  String get sendShort => 'Send';
 
   @override
   String get send => 'Send';

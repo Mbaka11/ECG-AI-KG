@@ -112,7 +112,7 @@ of these are permissive, so they are allowed in the product path under ADR 0001.
 | shared_preferences | 2.5.6 | BSD-3-Clause | `mobile/` prototype case store (to be replaced by Drift) | Allowed |
 | pdf | 3.13.1 | Apache-2.0 | `mobile/` PDF report | Allowed |
 | printing | 5.15.1 | Apache-2.0 | `mobile/` share or download the PDF | Allowed |
-| Noto Sans (font) | 2022 build | SIL OFL 1.1 | `mobile/assets/fonts/` | Allowed (licence shipped in `OFL.txt`) |
+| Noto Sans (font) | 2022 build | SIL OFL 1.1 | `mobile/assets/fonts/` | Allowed (licence shipped in `OFL.txt`). Design v3 also uses the width axis of the same file; no font was added |
 | neurokit2 | 0.3.0 | MIT | `ml/ecg_rules` R-peak detection | Allowed |
 | numpy | 2.2.6 | BSD-3-Clause | `ml/` | Allowed |
 | scipy | 1.15.3 | BSD-3-Clause | `ml/` | Allowed |
