@@ -78,3 +78,20 @@ Gain against the baseline run with the same seed, photo format. AUROC.
 - Written before step 2: `mi3` passes the rule by a gain that seed noise could explain. The plan is followed (combined =
   `leads` + `mi3`, 6 runs), and one of the two spare runs gives `leads` its third seed, so that `leads` alone is a
   candidate too. By rule 3 it stays unless the combination is clearly better. Total: 24 runs.
+
+### Step 2, fold 9, three-seed ensembles (7 more runs, 24 in total)
+Photo format. Differences from the current model (macro 0.9360, MI 0.9124), 95 % paired bootstrap intervals over patients.
+
+| Ensemble | Macro AUROC | MI AUROC |
+|---|---|---|
+| age and sex alone, no ECG | 0.703 | 0.682 |
+| current + age/sex, both known | +0.0004 [-0.0007, +0.0014] | +0.0021 [-0.0014, +0.0056] |
+| current + age/sex, both hidden | +0.0007 [-0.0002, +0.0015] | +0.0025 [-0.0006, +0.0054] |
+| `leads` | +0.0072 [+0.0047, +0.0097] | +0.0233 [+0.0150, +0.0312] |
+| combined = `leads` + `mi3` | +0.0072 [+0.0047, +0.0096] | +0.0266 [+0.0179, +0.0347] |
+| combined + age/sex, both known | +0.0075 [+0.0050, +0.0099] | +0.0262 [+0.0173, +0.0347] |
+
+- Combined against `leads`: MI +0.0033 [+0.0009, +0.0057], score +0.0017 [+0.0001, +0.0032]. Rule 3 is met, narrowly.
+- Combined + age/sex against combined: MI -0.0004 [-0.0028, +0.0020], macro +0.0002 [-0.0007, +0.0011]. No gain.
+
+**Decision, before opening fold 10: the final model is `combined` without age and sex.**

@@ -200,9 +200,9 @@ def screen() -> pd.DataFrame:
     return t
 
 
-def candidates(names: list[str]) -> dict:
+def candidates(names: list[str], against: str = CURRENT) -> dict:
     v, res = Fold("val"), {}
-    base = v.predict(CURRENT)
+    base = v.predict(against)
     for n in names:
         for mode in ("exact", "band", "unknown", "age", "sex") if "demo" in n else ("exact",):
             p = v.predict(n, mode)
@@ -214,7 +214,7 @@ def candidates(names: list[str]) -> dict:
                 f.__name__: paired(f, v.y, v.predict(n), plain, v.patients) for f in (score, macro, mi_auc)}
     d = demographics_only(load_table().query("split == 'train'"), v.df)
     res["age and sex only"] = {f.__name__: paired(f, v.y, d, base, v.patients) for f in (score, macro, mi_auc)}
-    (OUT_V2 / "candidates.json").write_text(json.dumps(res, indent=1))
+    (OUT_V2 / f"candidates_against_{against}.json").write_text(json.dumps(res, indent=1))
     return res
 
 
@@ -321,11 +321,12 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("step", choices=["screen", "candidates", "subgroups", "freeze", "test"])
     ap.add_argument("names", nargs="*")
+    ap.add_argument("--against", default=CURRENT, help="reference of `candidates`")
     a = ap.parse_args()
     if a.step == "screen":
         print(screen().round(4).to_string())
     elif a.step == "candidates":
-        for k, r in candidates(a.names).items():
+        for k, r in candidates(a.names, a.against).items():
             print(f"{k:45s}", "  ".join(f"{m} {v['a']:.4f} ({v['diff']:+.4f} [{v['ci'][0]:+.4f}, {v['ci'][1]:+.4f}])" for m, v in r.items()))
     elif a.step == "subgroups":
         print(subgroups(*a.names).to_string())
