@@ -168,7 +168,7 @@ and no fair early/joint/late comparison on the same clinical data. "Not found" i
 3. **An LR measured on similar patients and images.** Ours comes from PTB-XL, with ECG statements as the truth.
 4. **Independence once the diagnosis is known.** Broken by design: HEAR already contains the ECG, which would be counted twice, and age influences both sides.
 
-How much this matters, with our own published numbers for MI ([classifier README](https://github.com/Mbaka11/ECG-AI_KG/pull/12), `f1` threshold):
+How much this matters, with our own published numbers for MI ([classifier README](https://github.com/Mbaka11/ECG-AI-KG/pull/12), `f1` threshold):
 
 | Se / Sp measured on | LR of a positive | Prior 5 % becomes | Prior 20 % becomes |
 |---|---|---|---|
