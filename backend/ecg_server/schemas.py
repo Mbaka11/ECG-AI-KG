@@ -91,7 +91,7 @@ class Error(Model):
 
 class PartHealth(Model):
     loaded: bool
-    source: str = Field(description="which implementation is in use: real, stub or none")
+    source: str = Field(description="which implementation is in use: real, replay (test mode, saved outputs), stub or none")
     version: str = ""
     detail: str = ""
 

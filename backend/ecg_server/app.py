@@ -135,7 +135,7 @@ def create_app(network=None, quality=None) -> FastAPI:
         return {
             "status": network.state, "api_version": API_VERSION,
             "parts": {
-                "digitiser": {"loaded": ready, "source": "real", "version": network.version,
+                "digitiser": {"loaded": ready, "source": network.source, "version": network.version,
                               "detail": network.detail or f"{network.device}{gpu}"},
                 "quality": {"loaded": True, "source": q.source, "detail": q.detail},
                 "rules": {"loaded": True, "source": "ml/ecg_rules", "version": RULES_VERSION},

@@ -386,7 +386,7 @@
      "source": {
       "type": "string",
       "title": "Source",
-      "description": "which implementation is in use: real, stub or none"
+      "description": "which implementation is in use: real, replay (test mode, saved outputs), stub or none"
      },
      "version": {
       "type": "string",

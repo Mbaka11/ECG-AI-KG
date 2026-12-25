@@ -3,6 +3,8 @@
 It loads the networks once, then answers one request at a time on stdin/stdout, so the GPU never gets two
 jobs from us. A crash or an out-of-memory error here cannot take the server down.
 
+`--replay FOLDER` is a test mode without the digitiser network: see replay.py.
+
 Operations (see frames.py): `digitise` (page -> signals + class mask) and `patterns` (signals -> patterns).
 """
 
@@ -10,6 +12,7 @@ from __future__ import annotations
 
 import os
 import sys
+from pathlib import Path
 
 import numpy as np
 
@@ -38,13 +41,18 @@ def main() -> None:
     os.dup2(2, 1)
     inp = sys.stdin.buffer
 
-    from digitise.fast_digitise import Digitiser
+    if sys.argv[1:2] == ["--replay"]:
+        from ecg_server.replay import Replayer
 
-    net = Digitiser()
-    try:
-        net(np.full((1700, 2200, 3), 255, np.uint8))  # the first pass is slow: do it before saying "ready"
-    except Exception as e:  # noqa: BLE001  a blank page may fail; a real problem will show on the first photo
-        print(f"warm-up: {type(e).__name__}", file=sys.stderr)
+        net = Replayer(Path(sys.argv[2]))
+    else:
+        from digitise.fast_digitise import Digitiser
+
+        net = Digitiser()
+        try:
+            net(np.full((1700, 2200, 3), 255, np.uint8))  # the first pass is slow: do it before saying "ready"
+        except Exception as e:  # noqa: BLE001  a blank page may fail; a real problem will show on the first photo
+            print(f"warm-up: {type(e).__name__}", file=sys.stderr)
     classify, why = load_classifier()
     frames.write(out, {"ready": True, "device": _device(), "classifier": classify is not None,
                        "classifier_detail": why or classify.version})
