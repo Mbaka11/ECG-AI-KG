@@ -2,6 +2,7 @@
 
     python -m classify.study screen                     (17 runs; safe to stop and start again)
     python -m classify.study combine leads aux ...      (accepted changes together, without and with age/sex)
+    python -m classify.study one leads 2                (one change, one seed)
 """
 
 from __future__ import annotations
@@ -52,5 +53,7 @@ if __name__ == "__main__":
         for s in (0, 1, 2):
             run(single, change, s)
             run(f"{single}_demo", merge(change, DEMO), s)
+    elif len(sys.argv) == 4 and sys.argv[1] == "one":
+        run(sys.argv[2], CHANGES[sys.argv[2]], int(sys.argv[3]))
     else:
         sys.exit(__doc__)

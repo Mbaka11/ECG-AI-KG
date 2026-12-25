@@ -58,3 +58,23 @@ age/sex). 40 epochs each, best epoch on fold 9 macro AUROC (for age/sex models: 
 4. An age/sex model is admissible only if, with both unknown, macro and MI AUROC are not worse than the current model by
    more than 0.005 (lower end of the interval).
 5. Thresholds are shown as a table; no operating point is recommended.
+
+## Results
+
+### Step 1, fold 9, one change at a time (17 runs)
+Gain against the baseline run with the same seed, photo format. AUROC.
+
+| Change | Macro, seeds 0 / 1 | MI, seeds 0 / 1 | Rule 1 |
+|---|---|---|---|
+| `leads` | +0.0060 / +0.0058 | +0.0222 / +0.0203 | accepted |
+| `mi3` | +0.0005 / -0.0010 | +0.0068 / +0.0004 | accepted, barely (mean MI gain 0.0036) |
+| `aux` | +0.0008 / -0.0003 | +0.0055 / -0.0012 | rejected |
+| `photo90` | +0.0005 / +0.0002 | +0.0028 / +0.0023 | rejected (mean MI gain below 0.003) |
+| `wide` | -0.0007 / +0.0002 | +0.0009 / 0.0000 | rejected |
+| `lr10` | -0.0011 / -0.0015 | -0.0024 / +0.0001 | rejected |
+| `k15` | -0.0048 / -0.0040 | -0.0163 / -0.0107 | rejected, harmful |
+
+### Deviations
+- Written before step 2: `mi3` passes the rule by a gain that seed noise could explain. The plan is followed (combined =
+  `leads` + `mi3`, 6 runs), and one of the two spare runs gives `leads` its third seed, so that `leads` alone is a
+  candidate too. By rule 3 it stays unless the combination is clearly better. Total: 24 runs.
