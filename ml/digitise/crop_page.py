@@ -1,7 +1,8 @@
 """Find the ECG grid in a phone photo and rectify it to a flat, upright page (no background).
 
 Steps: paper mask (bright sheet on a darker background) -> grid area inside it (fine-line texture,
-so it also works on black-and-white pages) -> four fitted sides -> perspective warp.
+so it also works on black-and-white pages) -> beyond a hard shadow if there is one -> four fitted
+sides -> perspective warp.
 
 A sheet found this way can still be upside down. `upright_from_qr` fixes that for our printed test
 pages only: real ECG strips have no QR code, so the app needs another cue (EXIF, lead labels).
@@ -73,8 +74,97 @@ def _quad(mask: np.ndarray) -> np.ndarray | None:
     return np.array(out, np.float32)
 
 
+def _solid(mask: np.ndarray, square: int = 35) -> np.ndarray:
+    """Fill the squares between the grid lines, then drop what is thinner than a few squares."""
+    m = cv2.morphologyEx(mask.astype(np.uint8), cv2.MORPH_CLOSE, np.ones((square, square)))
+    return cv2.morphologyEx(m, cv2.MORPH_OPEN, np.ones((35, 35)))
+
+
+def _beyond_shadow(texture: np.ndarray, grid: np.ndarray) -> np.ndarray | None:
+    """Corners of the whole grid when `grid` is only its lit part, else None.
+
+    A hard shadow splits the sheet into a bright and a dark part, and the paper mask keeps one of
+    them. The texture is relative to the local brightness, so it does not see the shadow: the same
+    patch of fine lines simply goes on, up to the blank margin. It is trusted only if it is a clean
+    four-sided shape; without a margin it runs into the table and nothing is concluded.
+    """
+    size = int(grid.sum())
+    for square in (35, 25, 15, 9) if size else ():  # a margin narrower than `square` would be filled
+        _, lab = cv2.connectedComponents(_solid(texture, square), connectivity=4)
+        ids = np.bincount(lab[grid])
+        ids[0] = 0
+        if ids.max() < 0.8 * size:
+            return None
+        cs, _ = cv2.findContours((lab == int(np.argmax(ids))).astype(np.uint8), cv2.RETR_EXTERNAL,
+                                 cv2.CHAIN_APPROX_NONE)
+        whole = cv2.drawContours(np.zeros(grid.shape, np.uint8), cs, -1, 1, cv2.FILLED)
+        area = int(whole.sum())
+        if area < 1.02 * size:  # nothing more to find: no shadow
+            return None
+        if whole[[0, -1]].any() or whole[:, [0, -1]].any():  # joined to the table
+            continue
+        q = _quad(whole)
+        if q is None or not cv2.isContourConvex(q):
+            continue
+        shape = cv2.fillConvexPoly(np.zeros(grid.shape, np.uint8), np.round(q).astype(np.int32), 1)
+        if int((whole & shape).sum()) > 0.95 * max(area, int(shape.sum())):
+            return q
+    return None
+
+
+GOES_ON = 0.8  # likeness of the lines on both sides of an edge; good crops 0.79 at most, most cut ones 0.86 or more
+
+
+def _goes_on(raw: np.ndarray, texture: np.ndarray, blank: float, q: np.ndarray) -> float:
+    """Highest likeness (0-1), over the four sides, of the fine lines just inside and just outside.
+
+    Beyond the true edge of a grid there is blank paper or a table. If the same lines (same spacing and
+    direction, compared by their spectrum) go on there, the side is not an edge: a shadow, for example.
+    A side followed by a blank band (texture below `blank`) is a real edge, even if another ECG page
+    sticks out from under this one.
+    """
+    size, half = 96, 48
+    lines = (raw - cv2.GaussianBlur(raw, (0, 0), 3)) / (cv2.GaussianBlur(raw, (0, 0), 8) + 1)
+    lines = np.clip(lines, -0.06, 0.06)
+    window = np.outer(np.hanning(size), np.hanning(size))
+
+    def spectrum(centre: np.ndarray) -> np.ndarray | None:
+        x, y = (int(round(float(v))) - half for v in centre)
+        if x < 0 or y < 0 or x + size > raw.shape[1] or y + size > raw.shape[0]:
+            return None
+        patch = lines[y:y + size, x:x + size]
+        f = np.abs(np.fft.rfft2((patch - patch.mean()) * window))
+        f[:3, :3] = f[-2:, :3] = 0  # slow changes of brightness
+        return f / (np.linalg.norm(f) + 1e-9)
+
+    q, best = _order(np.asarray(q, np.float32)), 0.0
+    for i in range(4):
+        a, d = q[i], q[(i + 1) % 4] - q[i]
+        out = np.array([d[1], -d[0]]) / (np.linalg.norm(d) + 1e-9)  # outwards: corners are clockwise
+        along = np.linspace(0.12, 0.88, 60)[:, None]
+        x, y = np.round(a + along * d + np.arange(12, half + 10)[:, None, None] * out).astype(int).transpose(2, 0, 1)
+        inside = (x >= 0) & (y >= 0) & (x < raw.shape[1]) & (y < raw.shape[0])
+        if not inside.all():
+            continue
+        bands = np.convolve(texture[y, x].mean(1), np.ones(12) / 12, mode="valid")
+        if bands.min() < blank:
+            continue
+        like = []
+        for t in np.linspace(0.12, 0.88, 9):
+            pair = [spectrum(a + t * d + k * (half + 10) * out) for k in (1, -1)]
+            if pair[0] is not None and pair[1] is not None:
+                like.append(float((pair[0] * pair[1]).sum()))
+        if len(like) >= 5:
+            best = max(best, float(np.median(like)))
+    return best
+
+
 def find_grid(bgr: np.ndarray) -> tuple[np.ndarray | None, str]:
-    """Corners of the grid area (photo pixels, clockwise from top-left) and how they were found."""
+    """Corners of the grid area (photo pixels, clockwise from top-left) and how they were found.
+
+    No corners when the grid clearly goes on beyond the area found: a part of a page looks like a
+    page, but its time axis and its leads would be wrong.
+    """
     s = DETECT_W / max(bgr.shape[:2])
     im = cv2.resize(bgr, None, fx=s, fy=s, interpolation=cv2.INTER_AREA)
     g = cv2.GaussianBlur(cv2.cvtColor(im, cv2.COLOR_BGR2GRAY), (5, 5), 0)
@@ -88,18 +178,18 @@ def find_grid(bgr: np.ndarray) -> tuple[np.ndarray | None, str]:
     # Grid = dense fine lines: local high-pass energy relative to local brightness.
     raw = cv2.cvtColor(im, cv2.COLOR_BGR2GRAY).astype(np.float32)
     hp = np.abs(raw - cv2.GaussianBlur(raw, (0, 0), 3)) / (cv2.GaussianBlur(raw, (0, 0), 8) + 1)
+    everywhere = cv2.blur(np.minimum(hp, 0.06), (13, 13))
     hp[~inner] = 0
     tex = cv2.blur(np.minimum(hp, 0.06), (13, 13))
     # The blank margin is far below the typical grid texture, even where flash or blur fades the grid.
     core = cv2.erode(filled, np.ones((201, 201))) > 0
     level = float(np.median(tex[core])) if core.any() else float(np.median(tex[inner]))
-    grid = ((tex > 0.45 * level) & inner).astype(np.uint8)
-    grid = cv2.morphologyEx(grid, cv2.MORPH_CLOSE, np.ones((35, 35)))
-    grid = _largest(cv2.morphologyEx(grid, cv2.MORPH_OPEN, np.ones((35, 35))))
-    if grid.sum() > 0.45 * paper.sum():
+    grid = _largest(_solid((tex > 0.45 * level) & inner))
+    q = _beyond_shadow(everywhere > 0.45 * level, grid)
+    if q is None and grid.sum() > 0.45 * paper.sum():
         q = _quad(grid)
-        if q is not None:
-            return q / s, "grid"
+    if q is not None:
+        return (None, "only a part of the grid") if _goes_on(raw, everywhere, 0.45 * level, q) > GOES_ON else (q / s, "grid")
     q = _quad(paper)
     return (None, "no outline") if q is None else (q / s, "paper")
 
