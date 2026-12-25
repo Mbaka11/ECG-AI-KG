@@ -18,6 +18,7 @@ from .safety import LEADS, final_urgency
 
 log = logging.getLogger("ecg_server")
 FS = 500  # the digitiser's output rate
+SHORT = 1250  # samples of a 2.5 s lead
 
 try:
     RULES_VERSION = "ecg-rules " + version("ecg-rules")
@@ -71,16 +72,17 @@ class _Run:
                     reasons.append("leads_missing")
         if reading is not None:
             quad = reading.corners
-            leads = {k: np.asarray(v, float) for k, v in reading.signals.items() if k in LEADS and np.isfinite(v).any()}
-            signal = self.step("signal_quality", lambda: self.quality.check_signal(leads, FS))
-            if not reading.upright_sure:
+            read = {k: unstretch(k, np.asarray(reading.signals[k], float)) for k in LEADS
+                    if k in reading.signals and np.isfinite(reading.signals[k]).any()}
+            signal = self.step("signal_quality", lambda: self.quality.check_signal(read, FS))
+            if not reading.layout_ok:
                 reasons.append("unsupported_layout")
-            if len(leads) < len(LEADS):
+            if len(read) < len(LEADS):
                 reasons.append("leads_missing")
-            leads = {k: bridge_gaps(leads[k]) for k in LEADS if k in leads}
+            leads = {k: bridge_gaps(v) for k, v in read.items()}
             if "II" in leads:
                 rhythm = self.step("rhythm", lambda: assess(leads["II"], FS))
-            patterns = self.step("patterns", lambda: _checked(parts.read_patterns(self.network, leads, FS)))
+            patterns = self.step("patterns", lambda: _checked(parts.read_patterns(self.network, read)))
         else:
             leads = {}
 
@@ -118,6 +120,20 @@ class _Run:
 def _checked(result: parts.PatternResult) -> parts.PatternResult:
     """Refuse a malformed classifier answer inside the step, where it counts as a failure."""
     return parts.PatternResult(result.status, [schemas.Pattern(**p).model_dump() for p in result.patterns], result.version)
+
+
+def unstretch(lead: str, x: np.ndarray) -> np.ndarray:
+    """Undo a digitiser artefact: one stray pixel far from a short lead makes upstream take it for a 10 s strip, and it
+    comes back as 5000 stretched samples, mostly NaN. Back to its 2.5 s. Same repair as classify.data.digitised_to_input.
+
+    A lead that is mostly filled is a real strip and stays as it is. Lead II is the printed strip: never touched.
+    """
+    ok = np.flatnonzero(np.isfinite(x))
+    if lead == "II" or len(x) <= SHORT + 50 or len(ok) > len(x) / 2:
+        return x
+    part = max(np.split(ok, np.flatnonzero(np.diff(ok) > FS) + 1), key=len)  # without the stray pixels
+    x = x[part[0]:part[-1] + 1]
+    return x[np.linspace(0, len(x) - 1, SHORT).round().astype(int)]
 
 
 def bridge_gaps(x: np.ndarray) -> np.ndarray:

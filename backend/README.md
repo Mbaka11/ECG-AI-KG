@@ -58,8 +58,12 @@ hides a yellow or a red.
 
 - **Quality check:** as soon as `from quality import check_photo, check_signal` works, it replaces the stub. The stub
   sees only size, darkness, blank images, missing leads and impossible signals: **not blur, glare or folds**.
-- **Disease patterns:** the network process looks for `classify.classify_signals(signals, fs)`; the expected answer is
-  described in `worker.py`. Until then the answer says `"patterns_status": "unavailable"`.
+- **Disease patterns:** `classifier.py` uses `ml/classify` when it is in the checkout and its weights are in
+  `data/classifier/` (or `ECG_CLASSIFIER_DIR`). Otherwise the answer says `"patterns_status": "unavailable"`. With fewer
+  than 12 usable leads only AFIB is returned, with `"not_enough_leads"`. The model's NORM output is never returned.
+
+Only the 3x4 layout is accepted: on another one the time scale would be wrong, so green becomes grey with the reason
+`unsupported_layout`.
 
 `GET /v1/health` shows which one is in use.
 

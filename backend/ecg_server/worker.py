@@ -11,25 +11,23 @@ from __future__ import annotations
 import os
 import sys
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import frames  # noqa: E402
+from ecg_server import frames
 
 MASK_STEP = 2  # the orientation check does not need the full-size mask
 
 
 def load_classifier():
-    """Expected interface of ml/classify, not on main yet (see backend/README.md):
-
-    classify.classify_signals(signals: {lead: mV}, fs: int) ->
-        {"status": "ok" | "not_enough_leads", "version": str,
-         "patterns": [{"code": str, "probability": float, "above_threshold": bool}]}
-    """
+    """The classifier, or None and the reason. Without it the server answers "unavailable"."""
     try:
-        from classify import classify_signals
-    except ImportError as e:
-        missing = isinstance(e, ModuleNotFoundError) and e.name == "classify"
-        return None, "ml/classify is not installed" if missing else f"ml/classify cannot be used: {e}"
-    return classify_signals, ""
+        from ecg_server.classifier import Classifier
+
+        return Classifier(), ""
+    except ModuleNotFoundError as e:
+        if e.name == "classify":
+            return None, "ml/classify is not in this checkout"
+        return None, f"ml/classify cannot be used: {type(e).__name__}: {e}"
+    except Exception as e:  # noqa: BLE001  missing weights, changed interface: the digitiser must still work
+        return None, f"ml/classify cannot be used: {type(e).__name__}: {e}"
 
 
 def main() -> None:
@@ -42,7 +40,8 @@ def main() -> None:
 
     net = Digitiser()
     classify, why = load_classifier()
-    frames.write(out, {"ready": True, "device": _device(), "classifier": classify is not None, "classifier_detail": why})
+    frames.write(out, {"ready": True, "device": _device(), "classifier": classify is not None,
+                       "classifier_detail": why or classify.version})
     while True:
         try:
             req, arrays = frames.read(inp)
@@ -55,7 +54,7 @@ def main() -> None:
                 frames.write(out, {"ok": True, "gpu_mb": _gpu_mb()},
                              {"mask": mask[::step, ::step], **{f"lead_{k}": v for k, v in signals.items()}})
             elif req["op"] == "patterns":
-                frames.write(out, {"ok": True, "result": classify(arrays, req["fs"])})
+                frames.write(out, {"ok": True, "result": classify(arrays)})
             else:
                 frames.write(out, {"ok": False, "error": "unknown operation"})
         except Exception as e:  # noqa: BLE001  one photo that fails must not stop the process

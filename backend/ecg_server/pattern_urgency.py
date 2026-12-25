@@ -10,9 +10,10 @@ from __future__ import annotations
 REVIEW_STATUS = "draft, pending cardiologist review"
 
 PATTERN_URGENCY: dict[str, str] = {
-    # The PTB-XL label mixes recent and old infarction and the network cannot tell which. The draft table
-    # gives red to STEMI, and ADR 0005 accepts over-triage rather than under-triage.
-    "MI": "red",
+    # Not the STEMI row (red) of the draft table: this label mixes recent and old infarction, the network cannot
+    # tell which, and it is weak on our photos (AUROC 0.73, specificity 0.54; ml/classify/README.md). Maintainer's
+    # decision: it may raise a result to yellow, never to red.
+    "MI": "yellow",
     "STTC": "yellow",  # draft table: ST depression / T inversion without ST elevation
     "CD": "yellow",    # draft table: LBBB yellow, RBBB green; the group mixes both, so the higher one
     "HYP": "yellow",   # not in the draft table: lowest level that contract rule 2 allows

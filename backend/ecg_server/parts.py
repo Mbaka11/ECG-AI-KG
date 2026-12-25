@@ -3,7 +3,7 @@
 | Part | Real | Until then |
 |---|---|---|
 | Quality check | `quality` package (ml/quality) | `StubQuality`: obvious checks only |
-| Disease patterns | `classify` package (ml/classify), run in the network process | none: status "unavailable" |
+| Disease patterns | `classify` package (ml/classify) through classifier.py, in the network process | none: status "unavailable" |
 
 `GET /v1/health` tells which one is in use.
 """
@@ -103,11 +103,11 @@ class PatternResult:
     version: str = ""
 
 
-def read_patterns(network, signals: dict[str, np.ndarray], fs: int) -> PatternResult:
+def read_patterns(network, signals: dict[str, np.ndarray]) -> PatternResult:
     """Real classifier when the network process has it, "unavailable" otherwise. Raises when it fails."""
     if not network.has_classifier:
         return PatternResult("unavailable")
-    r = network.patterns(signals, fs)
+    r = network.patterns(signals)
     if r["status"] not in ("ok", "not_enough_leads"):
         raise ValueError("unexpected classifier status")
     return PatternResult(r["status"], [dict(p) for p in r["patterns"]], str(r.get("version", "")))

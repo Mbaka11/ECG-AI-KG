@@ -20,6 +20,7 @@ from .safety import LEADS
 
 SURE = 0.5         # share of pairs in the right order minus share in the wrong order
 MIN_LEADS = 4
+COLUMNS = (("I", "II", "III"), ("aVR", "aVL", "aVF"), ("V1", "V2", "V3"), ("V4", "V5", "V6"))
 SAME_COLUMN = 0.08  # of the page width
 STRIP_WIDTH = 0.4   # a lead wider than this is the long rhythm strip, which is outside the columns
 MIN_PIXELS = 30
@@ -30,17 +31,31 @@ class UprightReading:
     signals: dict[str, np.ndarray]
     corners: np.ndarray   # clockwise from the top-left of the page as it is read
     order: float          # +1 = leads in reading order, -1 = all reversed, 0 = cannot tell
-    upright_sure: bool
+    layout_ok: bool       # clearly upright, and printed in the 3x4 layout the digitiser assumes
+
+
+def _positions(mask: np.ndarray) -> dict[str, tuple[float, float]]:
+    """Centre (x, y) of each short lead, as a share of the page."""
+    h, w = mask.shape
+    found = {}
+    for value, name in enumerate(LEADS, 1):
+        ys, xs = np.nonzero(mask == value)
+        if len(ys) >= MIN_PIXELS and len(np.unique(xs)) < STRIP_WIDTH * w:
+            found[name] = (np.median(xs) / w, np.median(ys) / h)
+    return found
+
+
+def is_3x4(mask: np.ndarray) -> bool:
+    """Four columns from left to right. On another layout (6x2, 12x1) a short lead does not last 2.5 s, so the
+    digitiser's time scale, and with it the heart rate, would be wrong without any other sign."""
+    at = _positions(mask)
+    x = [[at[k][0] for k in column if k in at] for column in COLUMNS]
+    return all(x) and all(min(b) - max(a) > SAME_COLUMN for a, b in zip(x, x[1:]))
 
 
 def reading_order(mask: np.ndarray) -> float:
     """From +1 (upright) to -1 (upside down); 0 when too few leads were found."""
-    h, w = mask.shape
-    found = []
-    for value in range(1, len(LEADS) + 1):
-        ys, xs = np.nonzero(mask == value)
-        if len(ys) >= MIN_PIXELS and len(np.unique(xs)) < STRIP_WIDTH * w:
-            found.append((np.median(xs) / w, np.median(ys) / h))
+    found = list(_positions(mask).values())
     if len(found) < MIN_LEADS:
         return 0.0
     votes = []
@@ -64,4 +79,4 @@ def read_upright(network, bgr: np.ndarray, quad: np.ndarray) -> UprightReading:
 def _read(network, bgr: np.ndarray, quad: np.ndarray) -> UprightReading:
     r = network.read_page(flatten(bgr, quad))
     order = reading_order(r.mask)
-    return UprightReading(r.signals, quad, order, order >= SURE)
+    return UprightReading(r.signals, quad, order, order >= SURE and is_3x4(r.mask))

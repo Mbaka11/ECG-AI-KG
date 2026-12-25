@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 from digitise import crop_page as C
 from ecg_server.digitiser import Reading
-from ecg_server.orientation import SURE, read_upright, reading_order
+from ecg_server.orientation import SURE, is_3x4, read_upright, reading_order
 from ecg_server.page import flatten, landscape, turned
 from ecg_server.safety import LEADS
 
@@ -29,6 +29,11 @@ def test_reading_order(mask):
     assert reading_order(mask[::-1, ::-1]) < -0.95
 
 
+def test_only_3x4_is_supported():
+    assert is_3x4(page_mask()) and not is_3x4(page_mask(True))
+    assert not is_3x4(columns(6)) and not is_3x4(columns(12))
+
+
 def test_too_few_leads_cannot_tell():
     m = np.where(np.isin(page_mask(), (2, 7)), page_mask(), 0)
     assert reading_order(m) == 0 and reading_order(np.zeros((85, 110), np.uint8)) == 0
@@ -37,13 +42,13 @@ def test_too_few_leads_cannot_tell():
 def test_upright_page_needs_one_pass():
     net = FakeNetwork(Reading(leads(), page_mask()))
     r = read_upright(net, PHOTO, QUAD)
-    assert net.calls == 1 and r.upright_sure and np.allclose(r.corners, QUAD)
+    assert net.calls == 1 and r.layout_ok and np.allclose(r.corners, QUAD)
 
 
 def test_upside_down_page_is_turned():
     net = FakeNetwork(Reading(leads(200), page_mask(True)), Reading(leads(60), page_mask()))
     r = read_upright(net, PHOTO, QUAD)
-    assert net.calls == 2 and r.upright_sure
+    assert net.calls == 2 and r.layout_ok
     assert np.allclose(r.corners[0], QUAD[2])  # the top-left of the page is the bottom-right of the photo
     assert np.array_equal(r.signals["II"], leads(60)["II"])
 
@@ -51,7 +56,7 @@ def test_upside_down_page_is_turned():
 def test_unclear_page_is_not_sure():
     empty = np.zeros((850, 1100), np.uint8)
     r = read_upright(FakeNetwork(Reading({}, empty)), PHOTO, QUAD)
-    assert not r.upright_sure and r.order < SURE
+    assert not r.layout_ok and r.order < SURE
 
 
 def test_flatten_matches_the_evaluated_code():

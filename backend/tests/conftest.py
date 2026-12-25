@@ -9,7 +9,7 @@ import cv2
 import neurokit2 as nk
 import numpy as np
 import pytest
-from ecg_server.digitiser import NetworkError, NotReady, Reading
+from ecg_server.digitiser import NotReady, Reading
 from ecg_server.parts import QualityResult
 from ecg_server.safety import LEADS
 from PIL import Image
@@ -49,6 +49,7 @@ class FakeNetwork:
         self.has_classifier = patterns is not None
         self.gate = threading.Event()
         self.gate.set()
+        self.entered = threading.Event()
 
     def start(self): ...
     def stop(self): ...
@@ -56,6 +57,7 @@ class FakeNetwork:
     def read_page(self, bgr):
         if self.state != "ready":
             raise NotReady("loading")
+        self.entered.set()
         self.gate.wait(10)
         a = self.answers[min(self.calls, len(self.answers) - 1)]
         self.calls += 1
@@ -63,7 +65,8 @@ class FakeNetwork:
             raise a
         return a
 
-    def patterns(self, signals, fs):
+    def patterns(self, signals):
+        self.sent = signals
         if isinstance(self._patterns, Exception):
             raise self._patterns
         return self._patterns
@@ -109,5 +112,3 @@ def encode(bgr: np.ndarray, fmt: str = "JPEG", **kw) -> bytes:
 def photo() -> bytes:
     return encode(page_photo())
 
-
-__all__ = ["NetworkError"]

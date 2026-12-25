@@ -37,9 +37,11 @@ class NetworkProcess:
     def __init__(self, python: Path = settings.WORKER_PYTHON, extra_path: tuple[str, ...] = (),
                  weights: Path | None = settings.WEIGHTS):
         self._python, self._weights = Path(python), weights
-        self._env = {**os.environ, "PYTHONPATH": os.pathsep.join([*extra_path, str(settings.ML_DIR)]),
+        self._env = {**os.environ, "PYTHONPATH": os.pathsep.join([*extra_path, str(settings.ML_DIR), str(settings.REPO / "backend"),
+                                                                      os.environ.get("PYTHONPATH", "")]),
                      "PYTHONDONTWRITEBYTECODE": "1", "PYTHONUNBUFFERED": "1",
-                     "ECG_DIGITISER_DIR": str(settings.DIGITISER_DIR)}
+                     "ECG_DIGITISER_DIR": str(settings.DIGITISER_DIR),
+                     "ECG_CLASSIFIER_DIR": str(settings.CLASSIFIER_DIR)}
         self._proc: subprocess.Popen | None = None
         self._lock = threading.Lock()  # one job at a time on the GPU
         self._stopping = False
@@ -60,7 +62,7 @@ class NetworkProcess:
                     self._fail(f"{what} not found. Set ECG_DATA_DIR to the data/ folder of the main checkout.")
                     return
             try:
-                self._proc = subprocess.Popen([str(self._python), str(Path(__file__).with_name("worker.py"))],
+                self._proc = subprocess.Popen([str(self._python), "-m", "ecg_server.worker"],
                                               stdin=subprocess.PIPE, stdout=subprocess.PIPE, env=self._env)
                 hello = self._timed(lambda p: frames.read(p.stdout)[0], settings.START_TIMEOUT_S)
             except Exception as e:  # noqa: BLE001
@@ -119,8 +121,8 @@ class NetworkProcess:
         _, out = self._call({"op": "digitise"}, {"rgb": np.ascontiguousarray(bgr[:, :, ::-1])})
         return Reading({k[5:]: v for k, v in out.items() if k.startswith("lead_")}, out["mask"])
 
-    def patterns(self, signals: dict[str, np.ndarray], fs: int) -> dict:
-        return self._call({"op": "patterns", "fs": fs}, signals)[0]["result"]
+    def patterns(self, signals: dict[str, np.ndarray]) -> dict:
+        return self._call({"op": "patterns"}, signals)[0]["result"]
 
     def stop(self) -> None:
         self._stopping = True

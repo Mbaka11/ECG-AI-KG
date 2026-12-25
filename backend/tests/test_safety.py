@@ -37,6 +37,11 @@ def test_a_positive_pattern_is_never_green(code):
     assert final_urgency(**{**GOOD, "positive_patterns": [code]}) == pattern_urgency(code)
 
 
+def test_infarction_pattern_is_never_red():
+    """Recent and old infarction look the same to the network, and it is weak on photos."""
+    assert pattern_urgency("MI") == "yellow"
+
+
 def test_a_bad_table_entry_cannot_give_green(monkeypatch):
     monkeypatch.setitem(PATTERN_URGENCY, "MI", "none")
     assert final_urgency(**{**GOOD, "positive_patterns": ["MI"]}) == "grey"

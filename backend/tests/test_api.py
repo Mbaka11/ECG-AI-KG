@@ -113,6 +113,36 @@ def test_positive_pattern(photo):
     assert a["model_versions"]["classifier"] == "c1"
 
 
+def test_other_layouts_are_not_green(photo):
+    """6x2 page: every lead is read and in order, but the time scale would be wrong."""
+    m = np.zeros((850, 1100), np.uint8)
+    for i in range(12):
+        m[60 + i % 6 * 130:66 + i % 6 * 130, 40 + i // 6 * 500:400 + i // 6 * 500] = i + 1
+    a = urgency(photo, FakeNetwork(reading(mask=m)))
+    assert a["urgency"] == "grey" and "unsupported_layout" in a["quality"]["reasons"]
+
+
+def test_stretched_lead_is_put_back(photo):
+    x, true = leads(), leads()["aVR"]
+    x["aVR"] = np.full(5000, np.nan)
+    x["aVR"][100:1350] = true
+    x["aVR"][4990:] = 0.3  # the stray pixel
+    net = FakeNetwork(Reading(x, page_mask()), patterns={"status": "ok", "patterns": []})
+    a = urgency(photo, net)
+    assert a["urgency"] == "green"
+    assert np.allclose(a["signals"]["leads"]["aVR"], true, atol=1e-3) and len(net.sent["aVR"]) == 1250
+
+
+def test_classifier_gets_the_gaps(photo):
+    """It has its own mask for unread samples: a bridged gap would look like signal."""
+    x = leads()
+    x["V1"] = x["V1"].copy()
+    x["V1"][:50] = np.nan
+    net = FakeNetwork(Reading(x, page_mask()), patterns={"status": "ok", "patterns": []})
+    urgency(photo, net)
+    assert np.isnan(net.sent["V1"][:50]).all()
+
+
 def test_gaps_are_bridged_not_sent_as_nan(photo):
     x = leads()
     x["II"] = x["II"].copy()
@@ -147,11 +177,9 @@ def test_too_many_requests(photo, monkeypatch):
     t = threading.Thread(target=lambda: out.append(post(c, photo).status_code))
     t.start()
     try:
-        for _ in range(200):
-            r = post(c, b"not an image")
-            if r.status_code == 503:
-                break
-        assert r.json()["error"]["code"] == "busy"
+        assert net.entered.wait(30)
+        r = post(c, photo)
+        assert r.json()["error"]["code"] == "busy" and r.status_code == 503
     finally:
         net.gate.set()
         t.join()

@@ -139,7 +139,8 @@ def create_app(network=None, quality=None) -> FastAPI:
                 "quality": {"loaded": True, "source": q.source, "detail": q.detail},
                 "rules": {"loaded": True, "source": "ml/ecg_rules", "version": RULES_VERSION},
                 "classifier": {"loaded": real, "source": "ml/classify" if real else "none",
-                               "detail": network.classifier_detail},
+                               "version": network.classifier_detail if real else "",
+                               "detail": "" if real else network.classifier_detail},
             },
         }
 
