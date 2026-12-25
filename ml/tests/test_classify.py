@@ -44,7 +44,7 @@ def test_real_split_has_no_patient_overlap():
 
 
 def test_photo_ids_match_the_print_pack():
-    pack = data.ROOT / "data" / "photo_pack" / "pack.csv"
+    pack = data.DATA / "photo_pack" / "pack.csv"
     if not pack.exists():
         pytest.skip("print pack not on this machine")
     ids = {int(r[:5]) for r in pd.read_csv(pack)["base_record"]}

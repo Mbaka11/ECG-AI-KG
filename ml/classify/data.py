@@ -8,6 +8,7 @@ masks.
 from __future__ import annotations
 
 import ast
+import os
 from pathlib import Path
 
 import numpy as np
@@ -18,8 +19,10 @@ from scipy.signal import resample_poly
 from digitise.metrics import COLUMN_OF  # lead -> 2.5 s column of the 3x4 page
 
 ROOT = Path(__file__).resolve().parents[2]
-PTBXL = ROOT / "data" / "ptbxl"
-OUT = ROOT / "data" / "classifier"
+DATA = Path(os.environ.get("ECG_DATA_DIR", ROOT / "data"))  # a git worktree has no data/ of its own
+PTBXL = DATA / "ptbxl"
+OUT = DATA / "classifier"  # current model, used by the server
+OUT_V2 = DATA / "classifier_v2"  # age/sex and hyperparameter study (STUDY.md)
 
 LEADS = ["I", "II", "III", "aVR", "aVL", "aVF", "V1", "V2", "V3", "V4", "V5", "V6"]
 SUPERCLASSES = ["NORM", "MI", "STTC", "CD", "HYP"]
@@ -82,6 +85,53 @@ def check_no_leakage(df: pd.DataFrame, photo_ids=PHOTO_TEST_IDS) -> None:
         both = who[a] & who[b]
         if both:
             raise AssertionError(f"{len(both)} patients in both {a} and {b}")
+
+
+# --- age and sex --------------------------------------------------------------------------------
+AGE_BANDS = {"<40": 30.0, "40-64": 55.0, "65+": 74.0}  # band -> its median age in the training folds
+DEMO_UNKNOWN = (0.0, 0.0, 0.0, 0.0)
+
+
+def clean_age(age):
+    """PTB-XL stores every age above 89 as 300 (privacy rule). They all become 90."""
+    return np.minimum(age, 90.0)
+
+
+def age_band(age: float) -> str:
+    return "<40" if age < 40 else "40-64" if age < 65 else "65+"
+
+
+def encode_demo(age: float | None = None, sex: str | None = None, band: str | None = None) -> tuple[float, ...]:
+    """(scaled age, age known, sex, sex known). Everything is optional; `band` is used when `age` is missing.
+
+    sex: "male", "female" or None.
+    """
+    if age is None and band is not None:
+        age = AGE_BANDS[band]
+    if age is not None and not 0 <= age:  # also refuses NaN
+        raise ValueError(f"age: {age}")
+    a = (0.0, 0.0) if age is None else ((float(clean_age(age)) - 60) / 17, 1.0)
+    s = (0.0, 0.0) if sex is None else ({"male": -1.0, "female": 1.0}[sex], 1.0)
+    return (*a, *s)
+
+
+def demo_table(df: pd.DataFrame, mode: str = "exact") -> np.ndarray:
+    """(records, 4) for PTB-XL rows. mode: exact, band, unknown, age (sex hidden) or sex (age hidden)."""
+    rows = []
+    for age, sex in zip(df["age"], df["sex"]):
+        age = None if pd.isna(age) or mode in ("unknown", "sex") else float(clean_age(age))
+        sex = None if pd.isna(sex) or mode in ("unknown", "age") else ("male", "female")[int(sex)]  # 0 = male
+        rows.append(encode_demo(None, sex, age_band(age)) if mode == "band" and age is not None else encode_demo(age, sex))
+    return np.array(rows, np.float32)
+
+
+def augment_demo(exact: torch.Tensor, band: torch.Tensor, g: torch.Generator | None = None) -> torch.Tensor:
+    """Training versions of the demographics: exact age or band, each of age and sex sometimes hidden."""
+    r = lambda: torch.rand(len(exact), 1, device=exact.device, generator=g)  # noqa: E731
+    d = torch.where(r() < 0.5, exact, band)
+    both = r() >= 0.25
+    age_on, sex_on = both & (r() >= 0.15), both & (r() >= 0.15)
+    return d * torch.cat([age_on, age_on, sex_on, sex_on], dim=1)
 
 
 # --- signals ----------------------------------------------------------------------------------
