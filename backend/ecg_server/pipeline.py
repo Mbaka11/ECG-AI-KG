@@ -120,6 +120,7 @@ class _Run:
             signals={"fs": FS, "leads": {k: np.round(v, 3).tolist() for k, v in leads.items()}},
             crop=None if quad is None else {"corners": np.round(np.asarray(quad, float), 1).tolist(),
                                             "method": "auto" if corners is None else "manual"},
+            failed_steps=self.failed,
             model_versions={"digitiser": self.network.version, "rules": RULES_VERSION, "classifier": patterns.version},
             timings_ms=self.ms,
         )

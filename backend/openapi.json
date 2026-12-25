@@ -155,7 +155,23 @@
         "type": "null"
        }
       ],
-      "description": "null when no page was found"
+      "description": "null when no page was found, or when the photo was rejected before the search"
+     },
+     "failed_steps": {
+      "items": {
+       "type": "string",
+       "enum": [
+        "photo_quality",
+        "page",
+        "digitise",
+        "signal_quality",
+        "rhythm",
+        "patterns"
+       ]
+      },
+      "type": "array",
+      "title": "Failed Steps",
+      "description": "Steps that crashed, in order. Not empty: the server failed, the photo may be fine. Never green"
      },
      "model_versions": {
       "$ref": "#/components/schemas/ModelVersions"
@@ -186,6 +202,7 @@
      "patterns_status",
      "signals",
      "crop",
+     "failed_steps",
      "model_versions",
      "timings_ms"
     ],

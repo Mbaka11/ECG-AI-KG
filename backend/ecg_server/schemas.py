@@ -13,6 +13,7 @@ Verdict = Literal["good", "retake", "reject"]
 Reason = Literal["no_page", "cut_off", "too_small", "blurry", "too_dark", "glare", "uneven_light", "folded",
                  "upside_down", "leads_missing", "signal_implausible", "unsupported_layout"]
 PatternsStatus = Literal["ok", "unavailable", "not_enough_leads"]
+Step = Literal["photo_quality", "page", "digitise", "signal_quality", "rhythm", "patterns"]
 
 
 class Model(BaseModel):
@@ -71,7 +72,9 @@ class Analysis(Model):
     patterns: list[Pattern]
     patterns_status: PatternsStatus
     signals: Signals
-    crop: Crop | None = Field(description="null when no page was found")
+    crop: Crop | None = Field(description="null when no page was found, or when the photo was rejected before the search")
+    failed_steps: list[Step] = Field(description=(
+        "Steps that crashed, in order. Not empty: the server failed, the photo may be fine. Never green"))
     model_versions: ModelVersions
     disclaimer: str = DISCLAIMER
     timings_ms: dict[str, float]
