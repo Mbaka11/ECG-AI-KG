@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>ECG-AI KG - developer page</title>
+<style>
+body{font:15px system-ui,sans-serif;margin:24px auto;max-width:1100px;padding:0 16px;color:#1b1f24;background:#fff}
+#drop{border:2px dashed #889;padding:28px;text-align:center;cursor:pointer;display:block}
+#drop.over{background:#eef4ff}
+#urgency{font-size:22px;font-weight:600;margin:16px 0 4px}
+img,canvas{width:100%;border:1px solid #ccd}
+pre{background:#f4f5f7;padding:12px;overflow:auto;max-height:480px}
+.note{color:#555}
+</style>
+<h1>Photo analysis - developer page</h1>
+<p class="note">Decision support only, not a diagnosis. Research prototype; the photo stays on this computer.</p>
+<label id="drop">Drop a photo of an ECG here, or click to choose one (JPEG or PNG)<input id="file" type="file" accept="image/jpeg,image/png" hidden></label>
+<p id="urgency" role="status"></p>
+<p id="summary"></p>
+<div id="out" hidden>
+<h2>Flattened page</h2><img id="page" alt="Flattened page, as sent to the network">
+<h2>Lead II</h2><canvas id="trace" width="2000" height="360"></canvas>
+<p class="note">Grid: 0.2 s by 0.5 mV. Gaps in the reading are joined by a straight line.</p>
+<h2>JSON <small class="note">(signal samples shortened)</small></h2><pre id="json"></pre>
+</div>
+<script>
+const $ = id => document.getElementById(id), drop = $('drop');
+$('file').onchange = e => { if (e.target.files[0]) send(e.target.files[0]); e.target.value = ''; };
+drop.ondragover = e => { e.preventDefault(); drop.classList.add('over'); };
+drop.ondragleave = () => drop.classList.remove('over');
+drop.ondrop = e => { e.preventDefault(); drop.classList.remove('over'); if (e.dataTransfer.files[0]) send(e.dataTransfer.files[0]); };
+let run = 0;
+async function send(photo) {
+  const mine = ++run;
+  $('out').hidden = true; $('summary').textContent = ''; $('urgency').textContent = 'Analysing...';
+  try {
+    const form = new FormData(); form.append('photo', photo, 'photo');
+    const res = await fetch('/v1/analyses', {method: 'POST', body: form}), a = await res.json();
+    if (mine !== run) return;
+    if (!res.ok) { $('urgency').textContent = 'Error ' + res.status + ': ' + a.error.message; return; }
+    const hr = a.rhythm.heart_rate_bpm;
+    $('urgency').textContent = 'Urgency: ' + a.urgency + (a.urgency === 'grey' ? ' (cannot interpret)' : '');
+    $('summary').textContent = 'Heart rate: ' + (hr === null ? 'not measured' : hr + '/min') + '. Photo: ' + a.quality.verdict +
+      (a.quality.reasons.length ? ' (' + a.quality.reasons.join(', ') + ')' : '') + '. Disease patterns: ' + a.patterns_status + '.';
+    draw(a.signals.leads.II, a.signals.fs);
+    const short = structuredClone(a);
+    for (const k in short.signals.leads) { const x = short.signals.leads[k]; short.signals.leads[k] = [...x.slice(0, 3), '... ' + x.length + ' samples']; }
+    $('json').textContent = JSON.stringify(short, null, 2);
+    $('page').hidden = true;
+    if (a.crop) {
+      const f = new FormData(); f.append('photo', photo, 'photo'); f.append('corners', JSON.stringify(a.crop.corners));
+      const r = await fetch('/dev/flatten', {method: 'POST', body: f});
+      if (mine !== run) return;
+      if (r.ok) { URL.revokeObjectURL($('page').src); $('page').src = URL.createObjectURL(await r.blob()); $('page').hidden = false; }
+    }
+    $('out').hidden = false;
+  } catch (e) { if (mine === run) $('urgency').textContent = 'Error: ' + e.message; }
+}
+function draw(x, fs) {
+  const c = $('trace'), g = c.getContext('2d'), w = c.width, h = c.height;
+  g.clearRect(0, 0, w, h);
+  if (!x) { g.font = '28px system-ui'; g.fillText('Lead II was not read', 20, 40); return; }
+  const lo = Math.min(...x, -0.5), hi = Math.max(...x, 1), X = i => i / (x.length - 1) * w, Y = v => h - 10 - (v - lo) / (hi - lo) * (h - 20);
+  g.strokeStyle = '#f3c6c6'; g.lineWidth = 1; g.beginPath();
+  for (let t = 0; t <= x.length / fs; t += 0.2) { g.moveTo(X(t * fs), 0); g.lineTo(X(t * fs), h); }
+  for (let v = Math.ceil(lo * 2) / 2; v <= hi; v += 0.5) { g.moveTo(0, Y(v)); g.lineTo(w, Y(v)); }
+  g.stroke();
+  g.strokeStyle = '#111'; g.lineWidth = 2; g.beginPath();
+  x.forEach((v, i) => i ? g.lineTo(X(i), Y(v)) : g.moveTo(X(i), Y(v)));
+  g.stroke();
+}
+</script>
+</html>

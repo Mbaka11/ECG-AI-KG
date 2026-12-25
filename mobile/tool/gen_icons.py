@@ -1,4 +1,4 @@
-"""Draw the app icon (one heartbeat on the brand square) for Android and the web.
+"""Draw the app icon (one heartbeat on an ink square) for Android and the web.
 
 Same shape as AppMark in lib/widgets/common.dart. Run from mobile/:
     python tool/gen_icons.py
@@ -8,7 +8,7 @@ import pathlib
 
 from PIL import Image, ImageDraw
 
-BRAND = (0x1D, 0x4E, 0x89, 255)
+BRAND = (0x12, 0x20, 0x2E, 255)  # Tokens.ink
 WHITE = (255, 255, 255, 255)
 # Keep in sync with appMarkBeat in lib/widgets/common.dart (unit coordinates).
 BEAT = [(0.14, 0.56), (0.31, 0.56), (0.36, 0.48), (0.41, 0.56), (0.45, 0.56), (0.50, 0.22),
@@ -22,7 +22,7 @@ def draw(size, rounded=True, safe=1.0):
     img = Image.new("RGBA", (n, n), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
     if rounded:
-        d.rounded_rectangle([0, 0, n - 1, n - 1], radius=int(n * 0.28), fill=BRAND)
+        d.rounded_rectangle([0, 0, n - 1, n - 1], radius=int(n * 0.2), fill=BRAND)
     else:
         d.rectangle([0, 0, n - 1, n - 1], fill=BRAND)
     off = n * (1 - safe) / 2

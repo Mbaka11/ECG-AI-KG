@@ -26,9 +26,6 @@ class AppLocalizationsRu extends AppLocalizations {
       'Сфотографируйте бумажную ЭКГ. Приложение покажет, насколько это может быть срочно, и что делать дальше. Работает без интернета.';
 
   @override
-  String get chooseLanguage => 'Язык';
-
-  @override
   String get researchTitle => 'Исследовательский прототип';
 
   @override
@@ -42,13 +39,10 @@ class AppLocalizationsRu extends AppLocalizations {
   String get start => 'Начать';
 
   @override
-  String get homeGreeting => 'Что нужно сделать?';
-
-  @override
   String get newEcg => 'Новая ЭКГ';
 
   @override
-  String get newEcgSub => 'Сфотографируйте ленту';
+  String get newEcgSub => 'Сфотографируйте бумажную ЭКГ';
 
   @override
   String get fromGallery => 'Из галереи';
@@ -97,37 +91,55 @@ class AppLocalizationsRu extends AppLocalizations {
   String get guideTitle => 'Перед фотографией';
 
   @override
-  String get tipFlat => 'Лента ровная';
+  String get tipFlat => 'Расправьте лист';
 
   @override
-  String get tipFlatSub => 'Расправьте сгибы. Положите на стол.';
+  String get tipFlatSub =>
+      'Сгиб закрывает кривую. Это главная причина, почему фото не читается.';
+
+  @override
+  String get tipDark => 'Однотонный тёмный фон';
+
+  @override
+  String get tipDarkSub => 'Положите лист на тёмный стол или ткань.';
+
+  @override
+  String get tipCorners => 'Видны все четыре угла';
+
+  @override
+  String get tipCornersSub =>
+      'Поверните лист горизонтально. Держите телефон прямо над ним.';
 
   @override
   String get tipLight => 'Хороший свет, без тени';
 
   @override
-  String get tipLightSub => 'Лучше дневной свет. Без бликов от вспышки.';
-
-  @override
-  String get tipWhole => 'Вся лента в кадре';
-
-  @override
-  String get tipWholeSub => 'Вместе с краями и напечатанным текстом.';
-
-  @override
-  String get tipAbove => 'Телефон прямо над лентой';
-
-  @override
-  String get tipAboveSub => 'Держите телефон параллельно бумаге.';
+  String get tipLightSub =>
+      'Дневной свет, без вспышки. Фото цветное: без чёрно-белого фильтра.';
 
   @override
   String get openCamera => 'Открыть камеру';
 
   @override
-  String get cameraHint => 'Поместите ленту в рамку';
+  String get cameraHint => 'Все четыре угла внутри рамки';
 
   @override
   String get takePhoto => 'Сделать фото';
+
+  @override
+  String get hintFlat => 'Ровно';
+
+  @override
+  String get hintDark => 'Тёмный фон';
+
+  @override
+  String get hintSideways => 'Горизонтально';
+
+  @override
+  String get gallery => 'Галерея';
+
+  @override
+  String get photoUnreadable => 'Не удалось открыть фото. Выберите другое.';
 
   @override
   String get sampleSt => 'Демо: ST';
@@ -139,7 +151,74 @@ class AppLocalizationsRu extends AppLocalizations {
   String get sampleSinus => 'Демо: синусовый';
 
   @override
-  String get samplePoor => 'Демо: плохое фото';
+  String get samplePoor => 'Демо: согнутый лист';
+
+  @override
+  String get cropTitle => 'Проверьте углы';
+
+  @override
+  String get cropHelp =>
+      'Четыре точки должны стоять на углах сетки ЭКГ. Перетащите точку или нажмите на неё, а затем на нужное место.';
+
+  @override
+  String get cropStub =>
+      'Демо: приложение пока не ищет углы. Это только начальное положение.';
+
+  @override
+  String get cropReset => 'Сбросить';
+
+  @override
+  String get cropPreview => 'Выровненный лист';
+
+  @override
+  String get cropInvalid => 'Точки перепутаны. Верните их на углы.';
+
+  @override
+  String get cornerTl => 'Верхний левый угол';
+
+  @override
+  String get cornerTr => 'Верхний правый угол';
+
+  @override
+  String get cornerBr => 'Нижний правый угол';
+
+  @override
+  String get cornerBl => 'Нижний левый угол';
+
+  @override
+  String get foldAsk =>
+      'Лист согнут или скручен? Расправьте его и сфотографируйте ещё раз.';
+
+  @override
+  String get qualityFold =>
+      'Сгиб закрывает часть кривой. Расправьте лист и переснимите.';
+
+  @override
+  String get viewPaper => 'Бумага';
+
+  @override
+  String get viewReading => 'Прочитано';
+
+  @override
+  String get correctDemo => 'В этой демоверсии исправить значения пока нельзя.';
+
+  @override
+  String get demoTrace => 'Демо: синтетическая ЭКГ';
+
+  @override
+  String get enlarge => 'Увеличить';
+
+  @override
+  String get close => 'Закрыть';
+
+  @override
+  String get today => 'Сегодня';
+
+  @override
+  String get yesterday => 'Вчера';
+
+  @override
+  String get caseNotFound => 'Этого случая нет на телефоне.';
 
   @override
   String get checkTitle => 'Проверьте фото';
@@ -153,9 +232,6 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get qualityPoor => 'Фото плохо читается. Пожалуйста, переснимите.';
-
-  @override
-  String get detected => 'Определено';
 
   @override
   String get paperSpeed => 'Скорость ленты';
@@ -268,9 +344,6 @@ class AppLocalizationsRu extends AppLocalizations {
       'Демо: это фото пока не анализируется. Результат строится по выбранному ниже образцу.';
 
   @override
-  String get demoSample => 'Демо-образец';
-
-  @override
   String get urgencyRed => 'Срочно — действуйте сейчас';
 
   @override
@@ -308,9 +381,6 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get sendToExpert => 'Отправить эксперту';
-
-  @override
-  String get sendShort => 'Отправить';
 
   @override
   String get send => 'Отправить';

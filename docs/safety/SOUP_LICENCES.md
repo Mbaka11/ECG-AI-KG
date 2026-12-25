@@ -112,8 +112,27 @@ of these are permissive, so they are allowed in the product path under ADR 0001.
 | shared_preferences | 2.5.6 | BSD-3-Clause | `mobile/` prototype case store (to be replaced by Drift) | Allowed |
 | pdf | 3.13.1 | Apache-2.0 | `mobile/` PDF report | Allowed |
 | printing | 5.15.1 | Apache-2.0 | `mobile/` share or download the PDF | Allowed |
-| Noto Sans (font) | 2022 build | SIL OFL 1.1 | `mobile/assets/fonts/` | Allowed (licence shipped in `OFL.txt`) |
+| Noto Sans (font) | 2022 build | SIL OFL 1.1 | `mobile/assets/fonts/` | Allowed (licence shipped in `OFL.txt`). Design v3 also uses the width axis of the same file; no font was added |
 | neurokit2 | 0.3.0 | MIT | `ml/ecg_rules` R-peak detection | Allowed |
 | numpy | 2.2.6 | BSD-3-Clause | `ml/` | Allowed |
 | scipy | 1.15.3 | BSD-3-Clause | `ml/` | Allowed |
 | Pillow | 9.3.0 | MIT-CMU (HPND, permissive) | `mobile/tool/gen_icons.py`, draws the launcher and web icons. Dev tool only, not shipped in the app | Allowed |
+
+## Update 2026-12-24: analysis server (`backend/`)
+
+Exact versions are pinned in `backend/pyproject.toml` and `backend/uv.lock`. Licences read from the package
+metadata and the licence files inside each installed package.
+
+| Component | Version | Licence | Used in | Product path |
+|---|---|---|---|---|
+| fastapi | 0.168.4 | MIT | HTTP API | Allowed |
+| starlette | 1.11.2 | BSD-3-Clause | HTTP API (via FastAPI) | Allowed |
+| uvicorn | 0.58.0 | BSD-3-Clause | Web server | Allowed |
+| python-multipart | 0.0.37 | Apache-2.0 | Photo upload | Allowed |
+| pydantic / pydantic-core | 2.14.4 / 2.50.5 | MIT | Typed answers | Allowed |
+| anyio, h11, annotated-types, annotated-doc, typing-inspection | see lock file | MIT | Via the above | Allowed |
+| click, idna, colorama | see lock file | BSD-3-Clause | Via the above | Allowed |
+| Pillow | 13.0.0 | MIT-CMU (HPND, permissive) | Photo decoding | Allowed |
+| numpy | 2.4.6 | BSD-3-Clause (bundled parts: 0BSD, MIT, Zlib, CC0) | Arrays | Allowed |
+| opencv-python-headless | 5.1.0.95 | Apache-2.0 (packaging MIT) | Page geometry | Allowed for local use. The wheel also contains FFmpeg (LGPL-2.1), which we do not call: use a build without it before shipping |
+| pytest, httpx | 9.2.0, 0.29.0 | MIT, BSD-3-Clause | Tests only | Not shipped |

@@ -27,8 +27,12 @@ final routerProvider = Provider<GoRouter>((ref) {
           StatefulShellBranch(routes: [GoRoute(path: '/settings', builder: (_, _) => const SettingsScreen())]),
         ],
       ),
-      GoRoute(path: '/new/guide', builder: (_, _) => const CaptureGuideScreen()),
+      GoRoute(
+        path: '/new/guide',
+        builder: (_, s) => CaptureGuideScreen(fromCamera: s.uri.queryParameters['from'] == 'camera'),
+      ),
       GoRoute(path: '/new/camera', builder: (_, _) => const CameraScreen()),
+      GoRoute(path: '/new/crop', builder: (_, _) => const CropScreen()),
       GoRoute(path: '/new/check', builder: (_, _) => const QualityCheckScreen()),
       GoRoute(path: '/new/patient', builder: (_, _) => const PatientScreen()),
       GoRoute(path: '/new/processing', builder: (_, _) => const ProcessingScreen()),

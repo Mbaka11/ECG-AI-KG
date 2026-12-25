@@ -130,12 +130,6 @@ abstract class AppLocalizations {
   /// **'Take a photo of a paper ECG. The app shows how urgent it may be and what to do next. It works without internet.'**
   String get welcomeBody;
 
-  /// No description provided for @chooseLanguage.
-  ///
-  /// In en, this message translates to:
-  /// **'Language'**
-  String get chooseLanguage;
-
   /// No description provided for @researchTitle.
   ///
   /// In en, this message translates to:
@@ -160,12 +154,6 @@ abstract class AppLocalizations {
   /// **'Start'**
   String get start;
 
-  /// No description provided for @homeGreeting.
-  ///
-  /// In en, this message translates to:
-  /// **'What do you need?'**
-  String get homeGreeting;
-
   /// No description provided for @newEcg.
   ///
   /// In en, this message translates to:
@@ -175,7 +163,7 @@ abstract class AppLocalizations {
   /// No description provided for @newEcgSub.
   ///
   /// In en, this message translates to:
-  /// **'Take a photo of the strip'**
+  /// **'Photograph the paper ECG'**
   String get newEcgSub;
 
   /// No description provided for @fromGallery.
@@ -271,14 +259,38 @@ abstract class AppLocalizations {
   /// No description provided for @tipFlat.
   ///
   /// In en, this message translates to:
-  /// **'Paper flat'**
+  /// **'Flatten the sheet'**
   String get tipFlat;
 
   /// No description provided for @tipFlatSub.
   ///
   /// In en, this message translates to:
-  /// **'Smooth out folds. Put it on a table.'**
+  /// **'A fold hides the trace. This is the main reason a photo cannot be read.'**
   String get tipFlatSub;
+
+  /// No description provided for @tipDark.
+  ///
+  /// In en, this message translates to:
+  /// **'Plain dark background'**
+  String get tipDark;
+
+  /// No description provided for @tipDarkSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Put the sheet on a dark table or cloth.'**
+  String get tipDarkSub;
+
+  /// No description provided for @tipCorners.
+  ///
+  /// In en, this message translates to:
+  /// **'All four corners visible'**
+  String get tipCorners;
+
+  /// No description provided for @tipCornersSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn the sheet sideways. Hold the phone straight above it.'**
+  String get tipCornersSub;
 
   /// No description provided for @tipLight.
   ///
@@ -289,32 +301,8 @@ abstract class AppLocalizations {
   /// No description provided for @tipLightSub.
   ///
   /// In en, this message translates to:
-  /// **'Daylight is best. Avoid flash glare.'**
+  /// **'Daylight, no flash. Keep the colour: no black-and-white filter.'**
   String get tipLightSub;
-
-  /// No description provided for @tipWhole.
-  ///
-  /// In en, this message translates to:
-  /// **'Whole strip in the frame'**
-  String get tipWhole;
-
-  /// No description provided for @tipWholeSub.
-  ///
-  /// In en, this message translates to:
-  /// **'Include the edges and the printed text.'**
-  String get tipWholeSub;
-
-  /// No description provided for @tipAbove.
-  ///
-  /// In en, this message translates to:
-  /// **'Phone straight above'**
-  String get tipAbove;
-
-  /// No description provided for @tipAboveSub.
-  ///
-  /// In en, this message translates to:
-  /// **'Hold the phone parallel to the paper.'**
-  String get tipAboveSub;
 
   /// No description provided for @openCamera.
   ///
@@ -325,7 +313,7 @@ abstract class AppLocalizations {
   /// No description provided for @cameraHint.
   ///
   /// In en, this message translates to:
-  /// **'Fit the strip inside the frame'**
+  /// **'All four corners inside the frame'**
   String get cameraHint;
 
   /// No description provided for @takePhoto.
@@ -333,6 +321,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Take photo'**
   String get takePhoto;
+
+  /// No description provided for @hintFlat.
+  ///
+  /// In en, this message translates to:
+  /// **'Flat'**
+  String get hintFlat;
+
+  /// No description provided for @hintDark.
+  ///
+  /// In en, this message translates to:
+  /// **'Dark background'**
+  String get hintDark;
+
+  /// No description provided for @hintSideways.
+  ///
+  /// In en, this message translates to:
+  /// **'Sideways'**
+  String get hintSideways;
+
+  /// No description provided for @gallery.
+  ///
+  /// In en, this message translates to:
+  /// **'Gallery'**
+  String get gallery;
+
+  /// No description provided for @photoUnreadable.
+  ///
+  /// In en, this message translates to:
+  /// **'This photo could not be opened. Choose another one.'**
+  String get photoUnreadable;
 
   /// No description provided for @sampleSt.
   ///
@@ -355,8 +373,134 @@ abstract class AppLocalizations {
   /// No description provided for @samplePoor.
   ///
   /// In en, this message translates to:
-  /// **'Demo: poor photo'**
+  /// **'Demo: folded sheet'**
   String get samplePoor;
+
+  /// No description provided for @cropTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the corners'**
+  String get cropTitle;
+
+  /// No description provided for @cropHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'The four points must sit on the corners of the ECG grid. Drag a point, or tap it and then tap the right place.'**
+  String get cropHelp;
+
+  /// No description provided for @cropStub.
+  ///
+  /// In en, this message translates to:
+  /// **'Demo: the app does not look for the corners yet. This is only a starting position.'**
+  String get cropStub;
+
+  /// No description provided for @cropReset.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset'**
+  String get cropReset;
+
+  /// No description provided for @cropPreview.
+  ///
+  /// In en, this message translates to:
+  /// **'Flattened page'**
+  String get cropPreview;
+
+  /// No description provided for @cropInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'The points are in the wrong order. Move them back to the corners.'**
+  String get cropInvalid;
+
+  /// No description provided for @cornerTl.
+  ///
+  /// In en, this message translates to:
+  /// **'Top left corner'**
+  String get cornerTl;
+
+  /// No description provided for @cornerTr.
+  ///
+  /// In en, this message translates to:
+  /// **'Top right corner'**
+  String get cornerTr;
+
+  /// No description provided for @cornerBr.
+  ///
+  /// In en, this message translates to:
+  /// **'Bottom right corner'**
+  String get cornerBr;
+
+  /// No description provided for @cornerBl.
+  ///
+  /// In en, this message translates to:
+  /// **'Bottom left corner'**
+  String get cornerBl;
+
+  /// No description provided for @foldAsk.
+  ///
+  /// In en, this message translates to:
+  /// **'Folded or curled paper? Flatten it and take the photo again.'**
+  String get foldAsk;
+
+  /// No description provided for @qualityFold.
+  ///
+  /// In en, this message translates to:
+  /// **'A fold hides part of the trace. Flatten the sheet, then retake the photo.'**
+  String get qualityFold;
+
+  /// No description provided for @viewPaper.
+  ///
+  /// In en, this message translates to:
+  /// **'Paper'**
+  String get viewPaper;
+
+  /// No description provided for @viewReading.
+  ///
+  /// In en, this message translates to:
+  /// **'App reading'**
+  String get viewReading;
+
+  /// No description provided for @correctDemo.
+  ///
+  /// In en, this message translates to:
+  /// **'Correcting the values is not part of this demo yet.'**
+  String get correctDemo;
+
+  /// No description provided for @demoTrace.
+  ///
+  /// In en, this message translates to:
+  /// **'Demo: synthetic ECG'**
+  String get demoTrace;
+
+  /// No description provided for @enlarge.
+  ///
+  /// In en, this message translates to:
+  /// **'Enlarge'**
+  String get enlarge;
+
+  /// No description provided for @close.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get close;
+
+  /// No description provided for @today.
+  ///
+  /// In en, this message translates to:
+  /// **'Today'**
+  String get today;
+
+  /// No description provided for @yesterday.
+  ///
+  /// In en, this message translates to:
+  /// **'Yesterday'**
+  String get yesterday;
+
+  /// No description provided for @caseNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'This case is not on this phone.'**
+  String get caseNotFound;
 
   /// No description provided for @checkTitle.
   ///
@@ -381,12 +525,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The photo is hard to read. Please retake it.'**
   String get qualityPoor;
-
-  /// No description provided for @detected.
-  ///
-  /// In en, this message translates to:
-  /// **'Detected'**
-  String get detected;
 
   /// No description provided for @paperSpeed.
   ///
@@ -604,12 +742,6 @@ abstract class AppLocalizations {
   /// **'Demo: this photo is not analysed yet. The result uses the sample strip chosen below.'**
   String get photoDemoNote;
 
-  /// No description provided for @demoSample.
-  ///
-  /// In en, this message translates to:
-  /// **'Demo sample'**
-  String get demoSample;
-
   /// No description provided for @urgencyRed.
   ///
   /// In en, this message translates to:
@@ -687,12 +819,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Send to an expert'**
   String get sendToExpert;
-
-  /// No description provided for @sendShort.
-  ///
-  /// In en, this message translates to:
-  /// **'Send'**
-  String get sendShort;
 
   /// No description provided for @send.
   ///

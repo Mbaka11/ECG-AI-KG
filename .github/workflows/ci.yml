@@ -23,7 +23,8 @@ jobs:
           python-version: "3.11"
           cache: pip
           cache-dependency-path: ml/pyproject.toml
-      - run: pip install -e "ml[dev,digitise]" opencv-python-headless
+      - run: pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - run: pip install -e "ml[dev,digitise,classify]" opencv-python-headless
       - run: python -m pytest -q
         working-directory: ml
       - name: Backend tests

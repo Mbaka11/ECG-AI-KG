@@ -26,9 +26,6 @@ class AppLocalizationsKy extends AppLocalizations {
       'Кагаз ЭКГны сүрөткө тартыңыз. Колдонмо абал канчалык шашылыш болушу мүмкүн экенин жана мындан ары эмне кылуу керегин көрсөтөт. Интернетсиз иштейт.';
 
   @override
-  String get chooseLanguage => 'Тил';
-
-  @override
   String get researchTitle => 'Изилдөө прототиби';
 
   @override
@@ -42,13 +39,10 @@ class AppLocalizationsKy extends AppLocalizations {
   String get start => 'Баштоо';
 
   @override
-  String get homeGreeting => 'Эмне кылуу керек?';
-
-  @override
   String get newEcg => 'Жаңы ЭКГ';
 
   @override
-  String get newEcgSub => 'Лентаны сүрөткө тартыңыз';
+  String get newEcgSub => 'Кагаз ЭКГны сүрөткө тартыңыз';
 
   @override
   String get fromGallery => 'Галереядан';
@@ -98,38 +92,55 @@ class AppLocalizationsKy extends AppLocalizations {
   String get guideTitle => 'Сүрөткө тартуудан мурун';
 
   @override
-  String get tipFlat => 'Лента түз жатсын';
+  String get tipFlat => 'Баракты түздөңүз';
 
   @override
-  String get tipFlatSub => 'Бүктөлгөн жерлерин жазыңыз. Үстөлгө коюңуз.';
+  String get tipFlatSub =>
+      'Бүктөлгөн жер сызыкты жаап калат. Сүрөт окулбай калышынын негизги себеби ушул.';
+
+  @override
+  String get tipDark => 'Бир түстүү күңүрт фон';
+
+  @override
+  String get tipDarkSub => 'Баракты күңүрт үстөлгө же кездемеге коюңуз.';
+
+  @override
+  String get tipCorners => 'Төрт бурчу тең көрүнсүн';
+
+  @override
+  String get tipCornersSub =>
+      'Баракты туурасынан коюңуз. Телефонду анын так үстүндө кармаңыз.';
 
   @override
   String get tipLight => 'Жарык жакшы, көлөкө жок';
 
   @override
   String get tipLightSub =>
-      'Күндүзгү жарык эң жакшы. Вспышканын жалтырагы болбосун.';
-
-  @override
-  String get tipWhole => 'Лента толугу менен кадрда';
-
-  @override
-  String get tipWholeSub => 'Четтери жана басылган тексти менен кошо.';
-
-  @override
-  String get tipAbove => 'Телефон лентанын так үстүндө';
-
-  @override
-  String get tipAboveSub => 'Телефонду кагазга параллель кармаңыз.';
+      'Күндүзгү жарык, вспышкасыз. Сүрөт түстүү болсун: ак-кара фильтрсиз.';
 
   @override
   String get openCamera => 'Камераны ачуу';
 
   @override
-  String get cameraHint => 'Лентаны алкактын ичине жайгаштырыңыз';
+  String get cameraHint => 'Төрт бурчу тең алкактын ичинде болсун';
 
   @override
   String get takePhoto => 'Сүрөткө тартуу';
+
+  @override
+  String get hintFlat => 'Түз';
+
+  @override
+  String get hintDark => 'Күңүрт фон';
+
+  @override
+  String get hintSideways => 'Туурасынан';
+
+  @override
+  String get gallery => 'Сүрөттөр';
+
+  @override
+  String get photoUnreadable => 'Сүрөт ачылган жок. Башкасын тандаңыз.';
 
   @override
   String get sampleSt => 'Демо: ST';
@@ -141,7 +152,76 @@ class AppLocalizationsKy extends AppLocalizations {
   String get sampleSinus => 'Демо: синус';
 
   @override
-  String get samplePoor => 'Демо: начар сүрөт';
+  String get samplePoor => 'Демо: бүктөлгөн барак';
+
+  @override
+  String get cropTitle => 'Бурчтарды текшериңиз';
+
+  @override
+  String get cropHelp =>
+      'Төрт чекит ЭКГ торчосунун бурчтарында турушу керек. Чекитти сүйрөңүз же аны басып, анан керектүү жерди басыңыз.';
+
+  @override
+  String get cropStub =>
+      'Демо: колдонмо азырынча бурчтарды издебейт. Бул баштапкы абал гана.';
+
+  @override
+  String get cropReset => 'Баштапкы абал';
+
+  @override
+  String get cropPreview => 'Түздөлгөн барак';
+
+  @override
+  String get cropInvalid =>
+      'Чекиттер алмашып калды. Аларды бурчтарга кайтарыңыз.';
+
+  @override
+  String get cornerTl => 'Жогорку сол бурч';
+
+  @override
+  String get cornerTr => 'Жогорку оң бурч';
+
+  @override
+  String get cornerBr => 'Төмөнкү оң бурч';
+
+  @override
+  String get cornerBl => 'Төмөнкү сол бурч';
+
+  @override
+  String get foldAsk =>
+      'Барак бүктөлүп же оролуп калганбы? Аны түздөп, кайра сүрөткө тартыңыз.';
+
+  @override
+  String get qualityFold =>
+      'Бүктөлгөн жер сызыктын бир бөлүгүн жаап турат. Баракты түздөп, кайра тартыңыз.';
+
+  @override
+  String get viewPaper => 'Кагаз';
+
+  @override
+  String get viewReading => 'Окулганы';
+
+  @override
+  String get correctDemo =>
+      'Бул демо версияда маанилерди оңдоого азырынча болбойт.';
+
+  @override
+  String get demoTrace => 'Демо: синтетикалык ЭКГ';
+
+  @override
+  String get enlarge => 'Чоңойтуу';
+
+  @override
+  String get close => 'Жабуу';
+
+  @override
+  String get today => 'Бүгүн';
+
+  @override
+  String get yesterday => 'Кечээ';
+
+  @override
+  String get caseNotFound => 'Бул учур телефондо жок.';
 
   @override
   String get checkTitle => 'Сүрөттү текшериңиз';
@@ -154,9 +234,6 @@ class AppLocalizationsKy extends AppLocalizations {
 
   @override
   String get qualityPoor => 'Сүрөт начар окулат. Сураныч, кайра тартыңыз.';
-
-  @override
-  String get detected => 'Аныкталды';
 
   @override
   String get paperSpeed => 'Лентанын ылдамдыгы';
@@ -269,9 +346,6 @@ class AppLocalizationsKy extends AppLocalizations {
       'Демо: бул сүрөт азырынча талданбайт. Жыйынтык төмөндө тандалган үлгү боюнча чыгат.';
 
   @override
-  String get demoSample => 'Демо үлгү';
-
-  @override
   String get urgencyRed => 'Шашылыш — азыр аракет кылыңыз';
 
   @override
@@ -309,9 +383,6 @@ class AppLocalizationsKy extends AppLocalizations {
 
   @override
   String get sendToExpert => 'Экспертке жөнөтүү';
-
-  @override
-  String get sendShort => 'Жөнөтүү';
 
   @override
   String get send => 'Жөнөтүү';

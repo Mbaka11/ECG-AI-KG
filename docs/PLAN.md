@@ -202,6 +202,9 @@ MVP scope decision, the cardiologist review, the hosting decision (open, ADR 000
   test on CinC 2021 sources): XResNet1D/Inception1D baseline, the CNN + BiLSTM from the spec
   for comparison, lead dropout and digitisation-noise augmentation; rule-based rate and
   regularity checks as a safety net. MIT-BIH only for beat-detector checks.
+  *Progress 2026-12-24: first classifier (`ml/classify`), macro AUROC 0.932 on PTB-XL fold 10 in photo
+  format; on 141 phone photos it does as well as on the true signals, but infarction is weak there
+  (AUROC 0.73). External test and cardiologist review still to do.*
 - 3.3 Digitisation: generate synthetic paper-ECG images (ECG-Image-Kit) from known signals,
   including short 3/6-channel strips; start from existing open digitisers (Open-ECG-Digitizer,
   PhysioNet 2024 entries — licence decision first); measure SNR on public photo sets; then
@@ -212,7 +215,7 @@ MVP scope decision, the cardiologist review, the hosting decision (open, ADR 000
   gate is needed before field use ([`ml/digitise/README.md`](../ml/digitise/README.md)).
   Progress 2026-12-24: 149 phone photos of the printed pages; with automatic cropping 79 % of
   leads are read and the urgency matches the true signal in 93 % of photos; folded pages fail.
-  Next: disease classifier on PTB-XL (3.2).*
+  Next: server, quality check and app.*
 - 3.4 End-to-end evaluation: photo → digitiser → classifier, robustness tests (lighting,
   angle, folds, resolution), image-quality check that asks for a retake.
 - 3.5 Measurements: heart rate, intervals (PR, QRS, QTc) and their error.
