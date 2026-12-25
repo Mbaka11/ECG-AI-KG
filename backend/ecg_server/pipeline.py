@@ -30,6 +30,11 @@ class Pipeline:
     def __init__(self, network, quality: parts.QualityCheck | None = None):
         self.network, self.quality = network, quality or parts.load_quality()
 
+    @staticmethod
+    def warm_up() -> None:
+        """Load NeuroKit2 now (several seconds) rather than on the first photo."""
+        assess(np.sin(np.linspace(0, 60, 10 * FS)), FS)
+
     def run(self, bgr: np.ndarray, corners: np.ndarray | None = None) -> schemas.Analysis:
         """Raises NotReady when the network is not loaded; every other failure gives a grey answer."""
         return _Run(self.network, self.quality).answer(bgr, corners)

@@ -80,6 +80,7 @@ def create_app(network=None, quality=None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(_: FastAPI):
         network.start()
+        threading.Thread(target=pipeline.warm_up, daemon=True).start()
         yield
         network.stop()
 

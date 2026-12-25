@@ -11,6 +11,8 @@ from __future__ import annotations
 import os
 import sys
 
+import numpy as np
+
 from ecg_server import frames
 
 MASK_STEP = 2  # the orientation check does not need the full-size mask
@@ -39,6 +41,10 @@ def main() -> None:
     from digitise.fast_digitise import Digitiser
 
     net = Digitiser()
+    try:
+        net(np.full((1700, 2200, 3), 255, np.uint8))  # the first pass is slow: do it before saying "ready"
+    except Exception as e:  # noqa: BLE001  a blank page may fail; a real problem will show on the first photo
+        print(f"warm-up: {type(e).__name__}", file=sys.stderr)
     classify, why = load_classifier()
     frames.write(out, {"ready": True, "device": _device(), "classifier": classify is not None,
                        "classifier_detail": why or classify.version})

@@ -78,12 +78,15 @@ def main() -> None:
         r = post(a.url, photo)
         wall.append(time.perf_counter() - t0)
         b = before[Path(f).stem]
+        found = [x["urgency"] for x in r["rhythm"]["findings"]] or ["green" if "II" in r["signals"]["leads"] else "grey"]
+        rhythm = max(found, key=("green", "yellow", "red", "grey").index)  # rules alone, as in the earlier results
         hr, hr_old = r["rhythm"]["heart_rate_bpm"], float(b["hr_image"])
         rows.append({
-            "file": f, "series": b["series"], "layout": b["layout"], "urgency": r["urgency"],
+            "file": f, "series": b["series"], "layout": b["layout"], "urgency": r["urgency"], "rhythm": rhythm,
+            "patterns": " ".join(p["code"] for p in r["patterns"] if p["above_threshold"]), "patterns_status": r["patterns_status"],
             "before": b["urgency_image"].lower(), "true_signal": b["urgency_true"].lower(),
-            "vs_before": compare(r["urgency"], b["urgency_image"].lower()),
-            "vs_true": compare(r["urgency"], b["urgency_true"].lower()),
+            "vs_before": compare(rhythm, b["urgency_image"].lower()),
+            "vs_true": compare(rhythm, b["urgency_true"].lower()),
             "hr": hr, "hr_before": hr_old, "hr_true": b["hr_true"], "leads": len(r["signals"]["leads"]),
             "leads_before": b["leads_found"], "verdict": r["quality"]["verdict"], "reasons": " ".join(r["quality"]["reasons"]),
             "findings": " ".join(x["rule"] for x in r["rhythm"]["findings"]),
@@ -95,8 +98,9 @@ def main() -> None:
         w.writerows(rows)
     hr_diff = [abs(r["hr"] - r["hr_before"]) for r in rows if r["hr"] is not None and np.isfinite(r["hr_before"])]
     print(f"\n{len(rows)} photos, by series {dict(Counter(r['series'] for r in rows))}")
-    print("urgency vs earlier offline run:", dict(Counter(r["vs_before"] for r in rows)))
-    print("urgency vs rules on the true signal:", dict(Counter(r["vs_true"] for r in rows)))
+    print("final urgency:", dict(Counter(r["urgency"] for r in rows)))
+    print("rhythm rules vs earlier offline run:", dict(Counter(r["vs_before"] for r in rows)))
+    print("rhythm rules vs the same rules on the true signal:", dict(Counter(r["vs_true"] for r in rows)))
     if hr_diff:
         print(f"heart rate vs earlier: {len(hr_diff)} pairs, median difference {np.median(hr_diff):.2f}/min, worst {max(hr_diff):.1f}")
     print(f"seconds per photo: median {np.median(wall):.1f}, worst {max(wall):.1f}")
