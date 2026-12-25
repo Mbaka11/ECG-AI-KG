@@ -130,3 +130,38 @@ def test_every_triggered_result_has_evidence_thresholds_and_source():
     for sig in (S.sinus(150), S.af_like(), S.sinus(30), S.wide_fast(170)):
         for f in assess(sig, S.FS).findings:
             assert f.evidence and f.thresholds and f.source
+
+
+# --- false beats in the baseline (docs/eval/signal-defects.md) ---------------------------------
+def slow_with_ripple(rr, at, height=0.05):
+    """Clean slow beats, plus a small ripple of the baseline in a pause."""
+    sig = S.from_rr(np.asarray(rr))
+    t = np.arange(len(sig)) / S.FS
+    return sig + height * np.exp(-0.5 * ((t - at) / 0.02) ** 2)
+
+
+def test_ripple_in_a_pause_is_not_a_beat(monkeypatch):
+    sig = slow_with_ripple([1.5] * 7, at=0.5 + 3 * 1.5 + 0.9)
+    fixed = assess(sig, S.FS)
+    assert len(fixed.rhythm.peaks) == 8 and "irregular_af" not in names(fixed)
+    monkeypatch.setattr(T, "FLAT_BEAT_FRACTION", 0.0)  # the defect: NeuroKit alone counts the ripple
+    before = assess(sig, S.FS)
+    assert len(before.rhythm.peaks) == 9 and "irregular_af" in names(before)
+
+
+@pytest.mark.parametrize("size", [1.0, 0.5, 0.25])
+def test_early_beats_are_kept_even_when_small(size):
+    rr = np.array([0.9, 0.9, 0.5, 1.3, 0.9, 0.9, 0.5, 1.3, 0.9, 0.9])
+    sig = S.from_rr(rr)
+    for early in (3, 7):  # shrink the early beats around their own R peak
+        c = int((0.5 + rr[:early].sum()) * S.FS)
+        sig[c - 40:c + 60] *= size
+    a = assess(sig, S.FS)
+    assert len(a.rhythm.peaks) == 11 and "irregular_af" in names(a)
+
+
+def test_dropping_a_beat_never_switches_the_irregularity_rule_off():
+    rr = [1.8, 1.1, 1.9, 1.1, 1.9, 1.1]  # 7 beats, really irregular; the ripple makes 8
+    a = assess(slow_with_ripple(rr, at=0.5 + 1.8 + 1.1 + 1.05), S.FS)
+    assert len(a.rhythm.peaks) == 7 and a.rhythm.n_detected == 8
+    assert "irregular_af" in names(a) and a.urgency == Urgency.YELLOW

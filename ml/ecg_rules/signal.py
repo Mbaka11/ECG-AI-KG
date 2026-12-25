@@ -17,6 +17,7 @@ class Rhythm:
     rr_cv: float | None        # SD/mean of RR
     rmssd_ratio: float | None  # RMSSD/mean RR
     qrs_ms: float | None       # median QRS width, None if not measurable
+    n_detected: int = 0        # beats before false ones were dropped (see drop_flat_beats)
 
 
 def _clean(sig: np.ndarray, fs: float) -> np.ndarray:
@@ -24,13 +25,33 @@ def _clean(sig: np.ndarray, fs: float) -> np.ndarray:
     return nk.ecg_clean(sig, sampling_rate=int(fs), method="neurokit")
 
 
-def detect_r_peaks(sig: np.ndarray, fs: float) -> np.ndarray:
+def detect_r_peaks(sig: np.ndarray, fs: float) -> tuple[np.ndarray, int]:
+    """(R peaks, number of beats before the false ones were dropped)."""
     import neurokit2 as nk
     try:
-        _, info = nk.ecg_peaks(_clean(sig, fs), sampling_rate=int(fs), method="neurokit")
-        return np.asarray(info["ECG_R_Peaks"], dtype=int)
+        clean = _clean(sig, fs)
+        _, info = nk.ecg_peaks(clean, sampling_rate=int(fs), method="neurokit")
+        peaks = np.asarray(info["ECG_R_Peaks"], dtype=int)
+        return drop_flat_beats(clean, peaks, fs), len(peaks)
     except Exception:
-        return np.array([], dtype=int)
+        return np.array([], dtype=int), 0
+
+
+def drop_flat_beats(clean: np.ndarray, peaks: np.ndarray, fs: float) -> np.ndarray:
+    """Remove detected "beats" that are far too flat to be one.
+
+    NeuroKit's threshold follows the mean slope of the surrounding 0.75 s. In a longer pause, or at
+    the end of the strip, no QRS is in that window: the threshold falls to the noise level and a
+    ripple of the baseline becomes a beat. Each beat is compared with the steep beats of the same
+    strip (upper quartile, so several false beats do not move the reference).
+    Only the slope counts, never the timing: an early beat is not suspicious in itself.
+    """
+    if len(peaks) < 3:
+        return peaks
+    n = max(int(round(0.1 * fs)), 1)
+    slope = np.convolve(np.abs(np.gradient(clean)), np.ones(n) / n, mode="same")
+    steep = np.array([slope[max(p - n, 0): p + n + 1].max() for p in peaks])
+    return peaks[steep >= T.FLAT_BEAT_FRACTION * np.quantile(steep, 0.75)]
 
 
 def estimate_qrs_ms(sig: np.ndarray, fs: float, peaks: np.ndarray) -> float | None:
@@ -68,13 +89,13 @@ def estimate_qrs_ms(sig: np.ndarray, fs: float, peaks: np.ndarray) -> float | No
 def analyse(sig_mv, fs: float, with_qrs: bool = True) -> Rhythm:
     sig = np.asarray(sig_mv, dtype=float)
     ok = len(sig) > 0 and np.all(np.isfinite(sig)) and np.ptp(sig) > 0
-    peaks = detect_r_peaks(sig, fs) if ok else np.array([], dtype=int)
+    peaks, found = detect_r_peaks(sig, fs) if ok else (np.array([], dtype=int), 0)
     rr = np.diff(peaks) / fs
     if len(rr) == 0:
-        return Rhythm(fs, peaks, rr, None, None, None, None)
+        return Rhythm(fs, peaks, rr, None, None, None, None, found)
     mean = float(np.mean(rr))
     hr = 60.0 / float(np.median(rr))
     cv = float(np.std(rr) / mean)
     rmssd = float(np.sqrt(np.mean(np.diff(rr) ** 2))) / mean if len(rr) > 1 else None
     qrs = estimate_qrs_ms(sig, fs, peaks) if with_qrs else None
-    return Rhythm(fs, peaks, rr, hr, cv, rmssd, qrs)
+    return Rhythm(fs, peaks, rr, hr, cv, rmssd, qrs, found)
