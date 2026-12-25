@@ -124,3 +124,11 @@ def test_subgroups_cover_everyone_once_and_differences_are_paired():
     p = np.random.default_rng(0).random((120, 6))
     t = compare.subgroup_table(df, y, np.arange(120), {"a": (p, 0.5), "b": (p, 0.5)}, n=20)
     assert t.loc["all", "sens b - a"] == "+0.000 [+0.000, +0.000]" and t.loc["all", "MI records"] == 60
+
+
+def test_fast_auroc_equals_sklearn_with_ties_and_unknown_labels():
+    from sklearn.metrics import roc_auc_score
+    rng = np.random.default_rng(1)
+    y, p = rng.integers(0, 2, (300, 6)).astype(float), rng.random((300, 6)).round(1).astype(np.float32)
+    y[:20, 1] = np.nan
+    assert compare.mi_auc(y, p) == pytest.approx(roc_auc_score(y[20:, 1], p[20:, 1]))

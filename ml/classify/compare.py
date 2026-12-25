@@ -17,8 +17,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import torch
+from scipy.stats import rankdata
 from sklearn.ensemble import HistGradientBoostingClassifier
-from sklearn.metrics import roc_auc_score
 
 from classify.data import CLASSES, OUT, OUT_V2, clean_age, demo_table, load_signals, load_table
 from classify.evaluate import FORMATS, ensemble, f1_threshold, load_photos, resamples, sens_threshold
@@ -58,8 +58,13 @@ class Fold:
 
 # --- metrics --------------------------------------------------------------------------------------
 def auc(y: np.ndarray, p: np.ndarray, j: int) -> float:
+    """Same value as sklearn's roc_auc_score (rank formula), about ten times faster for the bootstrap."""
     ok = ~np.isnan(y[:, j])
-    return float(roc_auc_score(y[ok, j], p[ok, j])) if len(set(y[ok, j])) == 2 else float("nan")
+    pos, n = y[ok, j] == 1, int(ok.sum())
+    n1 = int(pos.sum())
+    if n1 in (0, n):
+        return float("nan")
+    return float((rankdata(p[ok, j])[pos].sum() - n1 * (n1 + 1) / 2) / (n1 * (n - n1)))
 
 
 def macro(y: np.ndarray, p: np.ndarray) -> float:
