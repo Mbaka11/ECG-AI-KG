@@ -2,6 +2,7 @@
 
     python -m classify.compare screen                 (fold 9: every single run against the baseline seeds)
     python -m classify.compare candidates NAME ...    (fold 9: three-seed ensembles against the current model)
+    python -m classify.compare subgroups NAME DEMO   (fold 9: MI by sex and age, without and with age/sex input)
     python -m classify.compare freeze NAME            (fold 9: thresholds of the final model -> decision.json)
     python -m classify.compare test                   (once: final against current on fold 10 and the photos)
 
@@ -229,6 +230,20 @@ def matched_models(v: Fold, names: dict[str, tuple[str, str]]) -> dict[str, floa
     return {k: mi_threshold_like(v.y, v.predict(*a), spec) for k, a in names.items()}
 
 
+def subgroups(name: str, demo: str) -> pd.DataFrame:
+    """Fold 9: recipe `name` against the same recipe with age and sex, all at the same overall MI specificity."""
+    v = Fold("val")
+    runs = {name: (name, "exact"), **{f"{demo} {m}": (demo, m) for m in modes(demo)}}
+    models = {k: (v.predict(*a), t) for (k, a), t in zip(runs.items(), matched_models(v, runs).values())}
+    d = demographics_only(load_table().query("split == 'train'"), v.df)
+    p = v.predict(CURRENT)
+    spec = trade_off(v.y, p, thresholds(v.y, p, "f1"))["MI specificity"]
+    models["age and sex only"] = (d, mi_threshold_like(v.y, d, spec))
+    t = subgroup_table(v.df, v.y, v.patients, models)
+    t.to_csv(OUT_V2 / f"val_subgroups_{demo}.csv")
+    return t
+
+
 def freeze(name: str) -> dict:
     """decision.json with the keys the server reads, plus the thresholds of every rule for the trade-off table."""
     v = Fold("val")
@@ -304,7 +319,7 @@ def _auc_of(c: str):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("step", choices=["screen", "candidates", "freeze", "test"])
+    ap.add_argument("step", choices=["screen", "candidates", "subgroups", "freeze", "test"])
     ap.add_argument("names", nargs="*")
     a = ap.parse_args()
     if a.step == "screen":
@@ -312,6 +327,8 @@ if __name__ == "__main__":
     elif a.step == "candidates":
         for k, r in candidates(a.names).items():
             print(f"{k:45s}", "  ".join(f"{m} {v['a']:.4f} ({v['diff']:+.4f} [{v['ci'][0]:+.4f}, {v['ci'][1]:+.4f}])" for m, v in r.items()))
+    elif a.step == "subgroups":
+        print(subgroups(*a.names).to_string())
     elif a.step == "freeze":
         print(json.dumps(freeze(a.names[0]), indent=1))
     else:
