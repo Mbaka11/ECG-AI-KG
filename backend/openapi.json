@@ -1,0 +1,591 @@
+{
+ "openapi": "3.1.0",
+ "info": {
+  "title": "ECG-AI KG local analysis server",
+  "description": "Proof of concept. Decision support only, not a diagnosis.",
+  "version": "0.1.0"
+ },
+ "paths": {
+  "/v1/analyses": {
+   "post": {
+    "summary": "Analyse one photo",
+    "operationId": "analyse_v1_analyses_post",
+    "requestBody": {
+     "content": {
+      "multipart/form-data": {
+       "schema": {
+        "$ref": "#/components/schemas/Body_analyse_v1_analyses_post"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Analysis"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Unreadable image or corners",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "Too large",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "503": {
+      "description": "Model not ready, or too many requests",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/health": {
+   "get": {
+    "summary": "Which parts are loaded",
+    "operationId": "health_v1_health_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Health"
+        }
+       }
+      }
+     }
+    }
+   }
+  }
+ },
+ "components": {
+  "schemas": {
+   "Analysis": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "api_version": {
+      "type": "string",
+      "const": "1",
+      "title": "Api Version"
+     },
+     "status": {
+      "type": "string",
+      "const": "done",
+      "title": "Status"
+     },
+     "urgency": {
+      "type": "string",
+      "enum": [
+       "red",
+       "yellow",
+       "green",
+       "grey"
+      ],
+      "title": "Urgency"
+     },
+     "quality": {
+      "$ref": "#/components/schemas/Quality"
+     },
+     "rhythm": {
+      "$ref": "#/components/schemas/Rhythm"
+     },
+     "patterns": {
+      "items": {
+       "$ref": "#/components/schemas/Pattern"
+      },
+      "type": "array",
+      "title": "Patterns"
+     },
+     "patterns_status": {
+      "type": "string",
+      "enum": [
+       "ok",
+       "unavailable",
+       "not_enough_leads"
+      ],
+      "title": "Patterns Status"
+     },
+     "signals": {
+      "$ref": "#/components/schemas/Signals"
+     },
+     "crop": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Crop"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "null when no page was found"
+     },
+     "model_versions": {
+      "$ref": "#/components/schemas/ModelVersions"
+     },
+     "disclaimer": {
+      "type": "string",
+      "title": "Disclaimer",
+      "default": "Decision support only, not a diagnosis."
+     },
+     "timings_ms": {
+      "additionalProperties": {
+       "type": "number"
+      },
+      "type": "object",
+      "title": "Timings Ms"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "id",
+     "api_version",
+     "status",
+     "urgency",
+     "quality",
+     "rhythm",
+     "patterns",
+     "patterns_status",
+     "signals",
+     "crop",
+     "model_versions",
+     "timings_ms"
+    ],
+    "title": "Analysis"
+   },
+   "Body_analyse_v1_analyses_post": {
+    "properties": {
+     "photo": {
+      "type": "string",
+      "format": "binary",
+      "contentMediaType": "application/octet-stream",
+      "title": "Photo",
+      "description": "JPEG or PNG, at most 20 MB"
+     },
+     "corners": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Corners",
+      "description": "JSON list of four [x, y] points in the upright photo, clockwise from the top-left of the grid"
+     }
+    },
+    "type": "object",
+    "required": [
+     "photo"
+    ],
+    "title": "Body_analyse_v1_analyses_post"
+   },
+   "Crop": {
+    "properties": {
+     "corners": {
+      "items": {
+       "prefixItems": [
+        {
+         "type": "number"
+        },
+        {
+         "type": "number"
+        }
+       ],
+       "type": "array",
+       "maxItems": 2,
+       "minItems": 2
+      },
+      "type": "array",
+      "maxItems": 4,
+      "minItems": 4,
+      "title": "Corners",
+      "description": "Pixels of the upright (EXIF) photo, clockwise from the top-left of the grid as it is read"
+     },
+     "method": {
+      "type": "string",
+      "enum": [
+       "auto",
+       "manual"
+      ],
+      "title": "Method"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "corners",
+     "method"
+    ],
+    "title": "Crop"
+   },
+   "Error": {
+    "properties": {
+     "error": {
+      "$ref": "#/components/schemas/ErrorBody"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "error"
+    ],
+    "title": "Error"
+   },
+   "ErrorBody": {
+    "properties": {
+     "code": {
+      "type": "string",
+      "title": "Code"
+     },
+     "message": {
+      "type": "string",
+      "title": "Message"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "code",
+     "message"
+    ],
+    "title": "ErrorBody"
+   },
+   "HTTPValidationError": {
+    "properties": {
+     "detail": {
+      "items": {
+       "$ref": "#/components/schemas/ValidationError"
+      },
+      "type": "array",
+      "title": "Detail"
+     }
+    },
+    "type": "object",
+    "title": "HTTPValidationError"
+   },
+   "Health": {
+    "properties": {
+     "status": {
+      "type": "string",
+      "enum": [
+       "ready",
+       "loading",
+       "failed"
+      ],
+      "title": "Status"
+     },
+     "api_version": {
+      "type": "string",
+      "const": "1",
+      "title": "Api Version"
+     },
+     "parts": {
+      "additionalProperties": {
+       "$ref": "#/components/schemas/PartHealth"
+      },
+      "type": "object",
+      "title": "Parts"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "status",
+     "api_version",
+     "parts"
+    ],
+    "title": "Health"
+   },
+   "ModelVersions": {
+    "properties": {
+     "digitiser": {
+      "type": "string",
+      "title": "Digitiser"
+     },
+     "rules": {
+      "type": "string",
+      "title": "Rules"
+     },
+     "classifier": {
+      "type": "string",
+      "title": "Classifier"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "digitiser",
+     "rules",
+     "classifier"
+    ],
+    "title": "ModelVersions"
+   },
+   "PartHealth": {
+    "properties": {
+     "loaded": {
+      "type": "boolean",
+      "title": "Loaded"
+     },
+     "source": {
+      "type": "string",
+      "title": "Source",
+      "description": "which implementation is in use: real, stub or none"
+     },
+     "version": {
+      "type": "string",
+      "title": "Version",
+      "default": ""
+     },
+     "detail": {
+      "type": "string",
+      "title": "Detail",
+      "default": ""
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "loaded",
+     "source"
+    ],
+    "title": "PartHealth"
+   },
+   "Pattern": {
+    "properties": {
+     "code": {
+      "type": "string",
+      "title": "Code"
+     },
+     "probability": {
+      "type": "number",
+      "maximum": 1.0,
+      "minimum": 0.0,
+      "title": "Probability"
+     },
+     "above_threshold": {
+      "type": "boolean",
+      "title": "Above Threshold"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "code",
+     "probability",
+     "above_threshold"
+    ],
+    "title": "Pattern"
+   },
+   "Quality": {
+    "properties": {
+     "verdict": {
+      "type": "string",
+      "enum": [
+       "good",
+       "retake",
+       "reject"
+      ],
+      "title": "Verdict"
+     },
+     "reasons": {
+      "items": {
+       "type": "string",
+       "enum": [
+        "no_page",
+        "cut_off",
+        "too_small",
+        "blurry",
+        "too_dark",
+        "glare",
+        "uneven_light",
+        "folded",
+        "upside_down",
+        "leads_missing",
+        "signal_implausible",
+        "unsupported_layout"
+       ]
+      },
+      "type": "array",
+      "title": "Reasons"
+     },
+     "metrics": {
+      "additionalProperties": {
+       "type": "number"
+      },
+      "type": "object",
+      "title": "Metrics"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "verdict",
+     "reasons",
+     "metrics"
+    ],
+    "title": "Quality"
+   },
+   "Rhythm": {
+    "properties": {
+     "heart_rate_bpm": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Heart Rate Bpm",
+      "description": "null when it cannot be measured"
+     },
+     "findings": {
+      "items": {
+       "$ref": "#/components/schemas/RhythmFinding"
+      },
+      "type": "array",
+      "title": "Findings"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "heart_rate_bpm",
+     "findings"
+    ],
+    "title": "Rhythm"
+   },
+   "RhythmFinding": {
+    "properties": {
+     "rule": {
+      "type": "string",
+      "title": "Rule"
+     },
+     "urgency": {
+      "type": "string",
+      "enum": [
+       "red",
+       "yellow",
+       "green",
+       "grey"
+      ],
+      "title": "Urgency"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "rule",
+     "urgency"
+    ],
+    "title": "RhythmFinding"
+   },
+   "Signals": {
+    "properties": {
+     "fs": {
+      "type": "integer",
+      "title": "Fs"
+     },
+     "leads": {
+      "additionalProperties": {
+       "items": {
+        "type": "number"
+       },
+       "type": "array"
+      },
+      "type": "object",
+      "title": "Leads",
+      "description": "mV. Only the leads that were read: a missing or unusable lead has no entry, and `leads_missing` is reported"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "fs",
+     "leads"
+    ],
+    "title": "Signals"
+   },
+   "ValidationError": {
+    "properties": {
+     "loc": {
+      "items": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "integer"
+        }
+       ]
+      },
+      "type": "array",
+      "title": "Location"
+     },
+     "msg": {
+      "type": "string",
+      "title": "Message"
+     },
+     "type": {
+      "type": "string",
+      "title": "Error Type"
+     },
+     "input": {
+      "title": "Input"
+     },
+     "ctx": {
+      "type": "object",
+      "title": "Context"
+     }
+    },
+    "type": "object",
+    "required": [
+     "loc",
+     "msg",
+     "type"
+    ],
+    "title": "ValidationError"
+   }
+  }
+ }
+}

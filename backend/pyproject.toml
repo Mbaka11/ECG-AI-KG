@@ -1,0 +1,46 @@
+[project]
+name = "ecg-server"
+version = "0.1.0"
+description = "Local analysis server: photo of a paper ECG in, one JSON result out (proof of concept, not a medical device)"
+requires-python = ">=3.11,<3.13"
+license = "Apache-2.0"
+dependencies = [
+    "fastapi==0.168.4",
+    "uvicorn==0.58.0",
+    "python-multipart==0.0.37",
+    "pydantic==2.14.4",
+    "pillow==13.0.0",
+    "numpy==2.4.6",
+    "opencv-python-headless==5.1.0.95",
+]
+
+[project.optional-dependencies]
+dev = ["pytest==9.2.0", "httpx==0.29.0"]
+
+[project.scripts]
+ecg-server = "ecg_server.__main__:main"
+
+# `ecg-rules` (our ml/ folder: rhythm rules, page crop) is NOT in `dependencies`: it is not on PyPI, and
+# a plain `pip install` would look the name up there. `uv run` takes it from ../ml through this group;
+# with pip, run `pip install -e ml` first (as CI does).
+[dependency-groups]
+ml = ["ecg-rules"]
+
+[tool.uv]
+default-groups = ["ml"]
+
+[tool.uv.sources]
+ecg-rules = { path = "../ml", editable = true }
+
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["ecg_server"]
+
+[tool.setuptools.package-data]
+ecg_server = ["*.html"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
