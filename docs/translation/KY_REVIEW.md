@@ -17,8 +17,9 @@ Where the draft lives:
 
 | What | File |
 |---|---|
-| UI strings (124 keys, one table: English, Russian, Kyrgyz) | [`mobile/tool/gen_arb.py`](../../mobile/tool/gen_arb.py) |
+| UI strings (195 keys, one table: English, Russian, Kyrgyz) | [`mobile/tool/gen_arb.py`](../../mobile/tool/gen_arb.py) |
 | Generated Kyrgyz ARB (do not edit by hand) | [`mobile/lib/l10n/app_ky.arb`](../../mobile/lib/l10n/app_ky.arb) |
+| Findings and headlines of real results | [`mobile/lib/data/real_case.dart`](../../mobile/lib/data/real_case.dart) |
 | Demo findings and action steps (3rd `LocalText` argument) | [`mobile/lib/data/demo_cases.dart`](../../mobile/lib/data/demo_cases.dart) |
 
 The app shows that the translation is a draft. When Kyrgyz is selected, a notice appears on the
@@ -109,7 +110,6 @@ protocol says "transfer".
 |---|---|---|
 | Home / History / Settings | Башкы бет / Тарых / Жөндөөлөр | Android Kyrgyz conventions. |
 | Send / Cancel / Done / Continue | Жөнөтүү / Жокко чыгаруу / Даяр / Улантуу | |
-| Online / Offline chip | Интернет бар / Интернет жок | Plainer than "онлайн / офлайн". |
 | Draft (translation) | долбоор | |
 | Account | Каттоо эсеби | |
 
@@ -133,6 +133,97 @@ protocol says "transfer".
 
 Known gap outside the translation: the demo values for `layout` (`3-channel strip`, `unknown`)
 come from data and are shown in English in every language.
+
+## 4b. New strings of the real analysis (2026-12-25), RU and KY to review
+
+All of these were machine-drafted, **the Russian ones too**, and none has been reviewed. Most important: the texts that
+say what was *not* checked (`patternsUnavailable`), what to do with a poor photo that shows something urgent
+(`alarmInPoorPhoto`, `retakeToo`), and the names of findings.
+
+### Screens
+
+| Key | English | Russian | Kyrgyz draft |
+|---|---|---|---|
+| `welcomeBody` | Take a photo of a paper ECG. The app shows how urgent it may be and what to do next. An analysis server on this computer reads the photo; without it only the demo cases work. | Сфотографируйте бумажную ЭКГ. Приложение покажет, насколько это может быть срочно, и что делать дальше. Фото читает сервер анализа на этом компьютере; без него работают только демо-случаи. | Кагаз ЭКГны сүрөткө тартыңыз. Колдонмо абал канчалык шашылыш болушу мүмкүн экенин жана мындан ары эмне кылуу керегин көрсөтөт. Сүрөттү ушул компьютердеги талдоо сервери окуйт; ансыз демо учурлар гана иштейт. |
+| `cropStub` | Demo: this sheet is drawn, and its corners are already known. | Демо: этот лист нарисован, его углы уже известны. | Демо: бул барак тартылган, анын бурчтары белгилүү. |
+| `onDevice` | Demo: nothing is analysed | Демо: анализ не выполняется | Демо: талдоо жүргүзүлбөйт |
+| `dataText` | On this phone: the result, lead II, age group, sex and symptoms for the last 50 cases. The photo is not kept. No names or ID numbers. For the analysis the photo goes to the analysis server on this computer, which does not keep it. Age, sex and symptoms are not sent. | На телефоне: результат, отведение II, возрастная группа, пол и симптомы последних 50 случаев. Фото не сохраняется. Без имён и номеров документов. Для анализа фото передаётся на сервер анализа на этом компьютере, который его не хранит. Возраст, пол и симптомы не передаются. | Ушул телефондо: акыркы 50 учурдун жыйынтыгы, II отведениеси, жаш тобу, жынысы жана симптомдору. Сүрөт сакталбайт. Аты-жөнү жана документ номерлери жок. Талдоо үчүн сүрөт ушул компьютердеги талдоо серверине жөнөтүлөт, ал аны сактабайт. Жашы, жынысы жана симптомдор жөнөтүлбөйт. |
+| `demoBanner` | DEMO: invented case, no real analysis | ДЕМО: вымышленный случай, без анализа | ДЕМО: ойдон чыгарылган учур, талдоо жок |
+| `demoTag` | Demo | Демо | Демо үлгү |
+| `useDemo` | Open a demo sheet | Открыть демо-лист | Демо баракты ачуу |
+| `demoOnline` | Demo: pretend that the phone is online | Демо: считать, что телефон в сети | Демо: телефондо интернет бар деп эсептөө |
+| `testModeNote` | Test mode: the server returns readings saved earlier. | Тестовый режим: сервер отдаёт ранее сохранённые данные. | Сыноо режими: сервер мурда сакталган маалыматты кайтарат. |
+| `serverTitle` | Analysis server | Сервер анализа | Талдоо сервери |
+| `serverAddress` | Address | Адрес | Дареги |
+| `serverHint` | Only a server on this computer: 127.0.0.1 or localhost, and 10.0.2.2 in the Android emulator. | Только сервер на этом компьютере: 127.0.0.1 или localhost, а в эмуляторе Android — 10.0.2.2. | Ушул компьютердеги сервер гана: 127.0.0.1 же localhost, Android эмуляторунда 10.0.2.2. |
+| `serverNotAllowed` | This address is not allowed. The old one stays. | Этот адрес не разрешён. Остаётся прежний. | Бул дарекке уруксат жок. Мурдагысы калат. |
+| `serverCheck` | Save and check | Сохранить и проверить | Сактап, текшерүү |
+| `serverReady` | Server ready | Сервер готов | Сервер даяр |
+| `serverTest` | Server: test mode | Сервер: тест | Сервер: сыноо режими |
+| `serverLoading` | Server starting | Сервер запускается | Сервер иштей баштады |
+| `serverFailed` | Server: model error | Сервер: ошибка модели | Сервер: модель катасы |
+| `serverDown` | No server | Нет сервера | Сервер жок |
+| `readingPhoto` | The server is reading the photo. This can take a minute. | Сервер читает фото. Это может занять минуту. | Сервер сүрөттү окуп жатат. Бир мүнөткө чейин созулушу мүмкүн. |
+| `cornersFound` | The server found these corners. Move them only if they are wrong. | Сервер нашёл эти углы. Двигайте их, только если они неверны. | Бул бурчтарды сервер тапты. Туура эмес болсо гана жылдырыңыз. |
+| `cornersNotFound` | The server did not find the ECG grid. Put the points on its corners yourself, or retake the photo. | Сервер не нашёл сетку ЭКГ. Поставьте точки на её углы сами или переснимите. | Сервер ЭКГ торчосун тапкан жок. Чекиттерди анын бурчтарына өзүңүз коюңуз же кайра тартыңыз. |
+| `tryAgain` | Try again | Повторить | Кайра аракет кылуу |
+| `failKept` | There is no result yet. The photo and your answers are kept. | Результата пока нет. Фото и ваши ответы сохранены. | Азырынча жыйынтык жок. Сүрөт жана жоопторуңуз сакталды. |
+| `failUnreachable` | The analysis server does not answer. Start it on the computer, then try again. | Сервер анализа не отвечает. Запустите его на компьютере и повторите. | Талдоо сервери жооп бербей жатат. Аны компьютерде иштетип, кайра аракет кылыңыз. |
+| `failTimeout` | The server took too long to answer. | Сервер отвечал слишком долго. | Сервер өтө көпкө жооп берген жок. |
+| `failBusy` | The server is busy with other photos. Wait a few seconds. | Сервер занят другими фото. Подождите несколько секунд. | Сервер башка сүрөттөр менен алек. Бир нече секунд күтүңүз. |
+| `failLoading` | The server is still starting. Wait a minute. | Сервер ещё запускается. Подождите минуту. | Сервер дагы эле иштей баштап жатат. Бир мүнөт күтүңүз. |
+| `failModel` | The server could not load its model. Look at the server window on the computer. | Сервер не смог загрузить модель. Посмотрите окно сервера на компьютере. | Сервер моделди жүктөй алган жок. Компьютердеги сервер терезесин караңыз. |
+| `failBroken` | The answer of the server is damaged or incomplete, so it is not shown. | Ответ сервера повреждён или неполон, поэтому он не показан. | Сервердин жообу бузулган же толук эмес, ошондуктан көрсөтүлбөйт. |
+| `failPhoto` | This file cannot be read. Choose a JPEG or PNG photo. | Этот файл не читается. Выберите фото JPEG или PNG. | Бул файл окулбайт. JPEG же PNG сүрөттү тандаңыз. |
+| `failTooLarge` | This photo is too large: 20 MB or 60 megapixels at most. | Фото слишком большое: не более 20 МБ и 60 мегапикселей. | Сүрөт өтө чоң: 20 МБ жана 60 мегапикселден ашпашы керек. |
+| `failCorners` | The server cannot use these corners. Go back and correct them. | Сервер не может использовать эти углы. Вернитесь и исправьте их. | Сервер бул бурчтарды колдоно албайт. Артка кайтып, оңдоңуз. |
+| `failServer` | The server reported an error. | Сервер сообщил об ошибке. | Сервер ката жөнүндө билдирди. |
+| `failStep` | Part of the analysis failed on the server. The photo may be fine. | Часть анализа на сервере не выполнена. Возможно, фото хорошее. | Сервердеги талдоонун бир бөлүгү аткарылган жок. Сүрөт жакшы болушу мүмкүн. |
+| `whyNoPage` | No ECG sheet was found. Put the whole sheet in the frame, on a dark background. | Лист ЭКГ не найден. Снимите лист целиком на тёмном фоне. | ЭКГ барагы табылган жок. Баракты толугу менен күңүрт фондо тартыңыз. |
+| `whyCutOff` | Part of the sheet is outside the photo. Keep all four corners in the frame. | Часть листа не попала в кадр. Все четыре угла должны быть видны. | Барактын бир бөлүгү кадрга кирбей калды. Төрт бурчу тең көрүнсүн. |
+| `whyTooSmall` | The sheet is too small in the photo. Move closer. | Лист на фото слишком мелкий. Подойдите ближе. | Барак сүрөттө өтө кичине. Жакыныраак келиңиз. |
+| `whyBlurry` | The photo is blurred. Hold the phone still until it is in focus. | Фото размыто. Держите телефон неподвижно, пока он наводит резкость. | Сүрөт бүдөмүк. Телефонду кыймылдатпай, так көрүнгөнчө кармаңыз. |
+| `whyTooDark` | The photo is too dark. Add light. | Фото слишком тёмное. Добавьте света. | Сүрөт өтө караңгы. Жарык кошуңуз. |
+| `whyGlare` | The paper reflects light. Turn off the flash or change the angle. | Бумага бликует. Выключите вспышку или измените угол. | Кагаз жарыкты чагылдырып жатат. Вспышканы өчүрүңүз же бурчту өзгөртүңүз. |
+| `whyUnevenLight` | A shadow covers part of the sheet. Use even light. | На листе тень. Нужен ровный свет. | Баракка көлөкө түшүп турат. Жарык бирдей болсун. |
+| `whyUpsideDown` | The sheet is upside down. Turn it, then retake the photo. | Лист перевёрнут. Поверните его и переснимите. | Барак тескери турат. Аны буруп, кайра тартыңыз. |
+| `whyLeadsMissing` | Some leads could not be read. Flatten the sheet and take the photo from closer. | Некоторые отведения не прочитаны. Расправьте лист и снимите ближе. | Айрым отведениелер окулган жок. Баракты түздөп, жакыныраактан тартыңыз. |
+| `whySignalImplausible` | What was read does not look like an ECG trace. Check the corners, or retake the photo. | Прочитанное не похоже на кривую ЭКГ. Проверьте углы или переснимите. | Окулган сызык ЭКГга окшобойт. Бурчтарды текшериңиз же кайра тартыңыз. |
+| `whyUnsupportedLayout` | The rows of the ECG are not where the app expects them. Flatten the sheet and check the corners. The app reads sheets with 3 rows of 4 leads and lead II below. | Ряды ЭКГ не там, где их ждёт приложение. Расправьте лист и проверьте углы. Приложение читает листы с 3 рядами по 4 отведения и отведением II внизу. | ЭКГ катарлары колдонмо күткөн жерде эмес. Баракты түздөп, бурчтарын текшериңиз. Колдонмо 4 отведениеден 3 катары жана ылдыйда II отведениеси бар барактарды окуйт. |
+| `whyOther` | The photo did not pass the check. Retake it. | Фото не прошло проверку. Переснимите. | Сүрөт текшерүүдөн өткөн жок. Кайра тартыңыз. |
+| `alarmInPoorPhoto` | The app found something in this photo that may be urgent. Look at the result first, then retake the photo. | На этом фото приложение нашло то, что может быть срочным. Сначала посмотрите результат, затем переснимите. | Колдонмо бул сүрөттөн шашылыш болушу мүмкүн болгон белгини тапты. Адегенде жыйынтыкты көрүп, анан кайра тартыңыз. |
+| `retakeToo` | The photo is hard to read. Act on this result, and also take a new photo. | Фото плохо читается. Действуйте по этому результату и сделайте новое фото. | Сүрөт начар окулат. Ушул жыйынтык боюнча аракет кылып, жаңы сүрөт да тартыңыз. |
+| `patternsUnavailable` | Heart attack signs and other patterns were NOT checked: this part of the server did not work. Only the rhythm was checked. | Признаки инфаркта и другие признаки НЕ проверены: эта часть сервера не работала. Проверен только ритм. | Инфаркттын жана башка белгилер текшерилген ЖОК: сервердин бул бөлүгү иштеген жок. Ритм гана текшерилди. |
+| `assumed` | assumed, not measured | принято, не измерено | божомол, өлчөнгөн эмес |
+| `photoGood` | readable | читается | окулат |
+| `photoPoor` | hard to read | плохо читается | начар окулат |
+| `realTrace` | Read from the photo. Compare it with the paper. | Прочитано с фото. Сравните с бумагой. | Сүрөттөн окулду. Кагаз менен салыштырыңыз. |
+| `noTrace` | Lead II was not read, so there is no trace to show. | Отведение II не прочитано, поэтому кривой нет. | II отведение окулган жок, ошондуктан сызык көрсөтүлбөйт. |
+| `showResult` | Show the result | Показать результат | Жыйынтыкты көрсөтүү |
+| `sendNotBuilt` | The app cannot send cases yet, and nothing was sent. Save the PDF and send it in your usual way. It holds no name. | Приложение пока не умеет отправлять случаи, ничего не отправлено. Сохраните PDF и отправьте его привычным способом. Имени в нём нет. | Колдонмо азырынча учурларды жөнөтө албайт, эч нерсе жөнөтүлгөн жок. PDFти сактап, көнүмүш жол менен жөнөтүңүз. Анда аты-жөнү жок. |
+| `leadsRead` | {n} of 12 | {n} из 12 | 12ден {n} |
+| `leadsNotRead` | Not read: {list} | Не прочитаны: {list} | Окулган жок: {list} |
+
+### Findings and headlines (`mobile/lib/data/real_case.dart`), also for the cardiologist
+
+| English | Russian | Kyrgyz draft |
+|---|---|---|
+| The analysis did not finish. The photo may be fine: try again | Анализ не завершён. Возможно, фото хорошее: попробуйте ещё раз | Талдоо аягына чыккан жок. Сүрөт жакшы болушу мүмкүн: кайра аракет кылыңыз |
+| Only the rhythm was checked: no urgent sign found in it | Проверен только ритм: неотложных признаков в нём не найдено | Ритм гана текшерилди: анда шашылыш белги табылган жок |
+| Found by the app, to be confirmed by a doctor | Найдено приложением, нужно подтверждение врача | Колдонмо тапты, дарыгер тастыкташы керек |
+| Seen in a reading that is not reliable. Check it with a new photo | Замечено при ненадёжном чтении. Проверьте по новому фото | Ишенимсиз окууда байкалды. Жаңы сүрөт менен текшериңиз |
+| Fast heart rate | Частый ритм (тахикардия) | Жүрөк тез согот (тахикардия) |
+| Slow heart rate | Редкий ритм (брадикардия) | Жүрөк жай согот (брадикардия) |
+| Irregular rhythm, possible atrial fibrillation | Нерегулярный ритм, возможна фибрилляция предсердий | Ритм бир калыпта эмес, фибрилляция предсердий болушу мүмкүн |
+| Very fast rhythm with wide complexes, possible ventricular tachycardia | Очень частый ритм с широкими комплексами, возможна желудочковая тахикардия | Кеңири комплекстүү өтө тез ритм, карынчалык тахикардия болушу мүмкүн |
+| Very slow regular rhythm, possible heart block | Очень редкий регулярный ритм, возможна АВ-блокада | Өтө жай, бир калыптагы ритм, АВ-блокада болушу мүмкүн |
+| Another rhythm finding | Другая находка в ритме | Ритмдеги башка белги |
+| Pattern seen in a heart attack, recent or old | Признаки, возможные при инфаркте, свежем или старом | Жаңы же эски инфарктта болушу мүмкүн болгон белгилер |
+| Changes of the ST segment or T wave | Изменения сегмента ST или зубца T | ST сегментинин же T тишинин өзгөрүүлөрү |
+| Pattern of a conduction disorder | Признаки нарушения проводимости | Өткөрүмдүүлүк бузулушунун белгилери |
+| Pattern of a thickened heart muscle (hypertrophy) | Признаки утолщения сердечной мышцы (гипертрофии) | Жүрөк булчуңунун калыңдашынын белгилери (гипертрофия) |
+| Suspected atrial fibrillation | Подозрение на фибрилляцию предсердий | Фибрилляция предсердий болушу мүмкүн |
+| A pattern to check | Признак, который нужно проверить | Текшериле турган белги |
 
 ## 5. Review procedure
 
