@@ -1,74 +1,110 @@
-import 'dart:math' as math;
+import 'dart:ui' as ui;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../capture/demo_photo.dart';
+import '../capture/page_detector.dart';
+import '../capture/page_quad.dart';
+import '../capture/photo_view.dart';
 import '../data/demo_cases.dart';
 import '../l10n/app_localizations.dart';
 import '../models/ecg_case.dart';
 import '../state/app_state.dart';
 import '../theme/tokens.dart';
 import '../widgets/common.dart';
-import '../widgets/ecg_trace.dart';
 
-DemoRhythm rhythmFor(Scenario s) => switch (s) {
-      Scenario.red => DemoRhythm.stElevation,
-      Scenario.amber => DemoRhythm.af,
-      Scenario.green => DemoRhythm.sinus,
-      Scenario.grey => DemoRhythm.noisy,
-    };
+/// The photo of the current draft: the user's own, or the drawn demo sheet.
+final photoProvider = FutureProvider.autoDispose<ui.Image>((ref) async {
+  final bytes = ref.watch(draftProvider.select((d) => d.photo));
+  final scenario = ref.watch(draftProvider.select((d) => d.scenario));
+  if (bytes == null) return DemoPhoto.image(scenario);
+  // Decoded below full size to stay within the memory of low-end phones.
+  final codec = await ui.instantiateImageCodec(bytes, targetWidth: 2000, allowUpscaling: false);
+  return (await codec.getNextFrame()).image;
+});
 
-enum _Tip { flat, light, whole, above }
+final detectionProvider = FutureProvider.autoDispose<PageDetection>((ref) async {
+  final photo = await ref.watch(photoProvider.future);
+  final own = ref.watch(draftProvider.select((d) => d.photo)) != null;
+  final scenario = ref.watch(draftProvider.select((d) => d.scenario));
+  return ref.watch(pageDetectorProvider).detect(photo, demo: own ? null : scenario);
+});
 
-/// Step 1 — short visual checklist before taking the photo.
-class CaptureGuideScreen extends StatelessWidget {
-  const CaptureGuideScreen({super.key});
+/// System camera or gallery, then the crop step.
+Future<void> pickPhoto(BuildContext context, WidgetRef ref, ImageSource source) async {
+  final draft = ref.read(draftProvider.notifier);
+  final file = await ImagePicker().pickImage(source: source, maxWidth: 3000);
+  if (file == null) return;
+  draft.setPhoto(await file.readAsBytes());
+  if (context.mounted) context.push('/new/crop');
+}
+
+/// Back to the camera with the same patient data, whatever screens are open.
+void retakePhoto(BuildContext context, WidgetRef ref) {
+  ref.read(draftProvider.notifier).retake();
+  context.go('/home');
+  context.push('/new/camera');
+}
+
+/// Before the first photo, and under "How to take a photo": one picture of a good photo with
+/// four numbers, and the four rules next to the same numbers.
+class CaptureGuideScreen extends ConsumerWidget {
+  const CaptureGuideScreen({super.key, this.fromCamera = false});
+  final bool fromCamera;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l = AppLocalizations.of(context);
+    final g = Tokens.gutter(context);
     final tips = [
-      (_Tip.flat, l.tipFlat, l.tipFlatSub),
-      (_Tip.light, l.tipLight, l.tipLightSub),
-      (_Tip.whole, l.tipWhole, l.tipWholeSub),
-      (_Tip.above, l.tipAbove, l.tipAboveSub),
+      (l.tipFlat, l.tipFlatSub),
+      (l.tipDark, l.tipDarkSub),
+      (l.tipCorners, l.tipCornersSub),
+      (l.tipLight, l.tipLightSub),
     ];
     return Scaffold(
-      appBar: AppBar(title: Text(l.stepOf(1, 4)), bottom: const StepProgress(step: 1)),
-      body: ListView(
-        padding: Tokens.pagePadding,
-        children: [
-          Text(l.guideTitle, style: Theme.of(context).textTheme.headlineSmall),
-          const SizedBox(height: Tokens.s4),
-          for (final (tip, title, sub) in tips)
+      body: Column(children: [
+        FlowHeader(title: l.guideTitle),
+        Expanded(
+          child: ListView(padding: EdgeInsets.zero, children: [
+            const _GuidePicture(),
             Padding(
-              padding: const EdgeInsets.only(bottom: Tokens.s3),
-              child: Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(Tokens.s3),
-                  child: Row(children: [
-                    _TipPicture(tip),
-                    const SizedBox(width: Tokens.s4),
-                    Expanded(
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text(title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 17, height: 1.3)),
-                        const SizedBox(height: 2),
-                        Text(sub, style: const TextStyle(fontSize: 15, height: 1.35, color: Tokens.inkMuted)),
-                      ]),
-                    ),
-                  ]),
-                ),
-              ),
+              padding: EdgeInsets.fromLTRB(g, Tokens.s2, g, Tokens.s4),
+              child: Column(children: [
+                for (final (i, (title, sub)) in tips.indexed)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: Tokens.s2 + 2),
+                    child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      _Number(i + 1),
+                      const SizedBox(width: Tokens.s3),
+                      Expanded(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text(title, style: AppType.lead),
+                          Text(sub, style: AppType.body.copyWith(color: Tokens.inkMuted)),
+                        ]),
+                      ),
+                    ]),
+                  ),
+                const SizedBox(height: Tokens.s2),
+                // Said before the photo is taken, not only on the patient screen.
+                NoticeBox(text: l.noNameNote, icon: Icons.lock_outline),
+              ]),
             ),
-        ],
-      ),
-      bottomNavigationBar: SafeArea(
-        minimum: const EdgeInsets.fromLTRB(Tokens.s4, Tokens.s2, Tokens.s4, Tokens.s4),
+          ]),
+        ),
+      ]),
+      bottomNavigationBar: BottomActions(
         child: FilledButton.icon(
           icon: const Icon(Icons.photo_camera_outlined),
-          onPressed: () => context.push('/new/camera'),
+          onPressed: () {
+            ref.read(settingsProvider.notifier).markGuideSeen();
+            fromCamera && context.canPop() ? context.pop() : context.pushReplacement('/new/camera');
+          },
           label: Text(l.openCamera),
         ),
       ),
@@ -76,74 +112,54 @@ class CaptureGuideScreen extends StatelessWidget {
   }
 }
 
-/// Small drawn picture for each photo tip (no image assets, no copyrighted art).
-class _TipPicture extends StatelessWidget {
-  const _TipPicture(this.tip);
-  final _Tip tip;
-
-  static const _w = 92.0, _h = 76.0;
-
-  Widget _strip({double width = 64, double angle = 0}) => Transform.rotate(
-        angle: angle,
-        child: Container(
-          decoration: BoxDecoration(boxShadow: [
-            BoxShadow(color: Colors.black.withValues(alpha: 0.12), blurRadius: 3, offset: const Offset(0, 1.5)),
-          ]),
-          child: EcgPaper(
-              rhythm: DemoRhythm.sinus, seconds: 2.4, pxPerMm: width / 60, heightMm: 16, traceColor: Tokens.ink),
-        ),
-      );
+class _Number extends StatelessWidget {
+  const _Number(this.n);
+  final int n;
 
   @override
-  Widget build(BuildContext context) {
-    final Widget scene = switch (tip) {
-      // A strip lying flat on a table.
-      _Tip.flat => Container(
-          color: const Color(0xFFEFE6D8),
-          alignment: Alignment.center,
-          child: _strip(width: 68),
+  Widget build(BuildContext context) => Container(
+        width: 32,
+        height: 32,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: Tokens.ink,
+          shape: BoxShape.circle,
+          border: Border.all(color: Colors.white, width: 2),
         ),
-      // Daylight from above, no shadow on the strip.
-      _Tip.light => Container(
-          decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topRight,
-              end: Alignment.bottomLeft,
-              colors: [Color(0xFFFFF1C2), Color(0xFFFFFBEF)],
-            ),
-          ),
-          child: Stack(children: [
-            const Positioned(top: 4, right: 6, child: Icon(Icons.wb_sunny, color: Color(0xFFE0A100), size: 24)),
-            Positioned(left: 10, bottom: 12, child: _strip(width: 64)),
-          ]),
-        ),
-      // The whole strip inside the camera frame corners.
-      _Tip.whole => Container(
-          color: Tokens.brandSoft,
-          child: CustomPaint(
-            foregroundPainter: _CornersPainter(color: Tokens.brand, inset: 7, len: 12, width: 3),
-            child: Center(child: _strip(width: 62)),
-          ),
-        ),
-      // Side view: phone held parallel above the paper.
-      _Tip.above => Container(
-          color: Tokens.brandSoft,
-          child: CustomPaint(painter: _AbovePainter()),
-        ),
-    };
-    return ExcludeSemantics(
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(Tokens.radiusSmall + 2),
-        child: SizedBox(width: _w, height: _h, child: scene),
-      ),
-    );
-  }
+        // Inside a fixed badge; the number repeats the reading order, so it need not scale.
+        child: Text('$n', textScaler: TextScaler.noScaling, style: AppType.print.copyWith(fontSize: 16, color: Colors.white)),
+      );
 }
 
-class _CornersPainter extends CustomPainter {
-  _CornersPainter({required this.color, required this.inset, required this.len, required this.width});
+class _GuidePicture extends StatelessWidget {
+  const _GuidePicture();
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxHeight: 340),
+          child: AspectRatio(
+            aspectRatio: 1.42,
+            child: Stack(fit: StackFit.expand, children: [
+              CustomPaint(
+                foregroundPainter: const CornerMarksPainter(color: Colors.white, inset: 10, length: 28, width: 4),
+                child: RawImage(image: DemoPhoto.image(Scenario.green), fit: BoxFit.cover),
+              ),
+              const Align(alignment: Alignment(0, 0.1), child: _Number(1)),
+              const Align(alignment: Alignment(0, 0.93), child: _Number(2)),
+              const Align(alignment: Alignment(0.86, -0.78), child: _Number(3)),
+              const Align(alignment: Alignment(-0.3, -0.93), child: _Number(4)),
+            ]),
+          ),
+        ),
+      );
+}
+
+/// Corner marks of the viewfinder.
+class CornerMarksPainter extends CustomPainter {
+  const CornerMarksPainter({required this.color, required this.inset, required this.length, required this.width});
   final Color color;
-  final double inset, len, width;
+  final double inset, length, width;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -151,193 +167,178 @@ class _CornersPainter extends CustomPainter {
       ..color = color
       ..style = PaintingStyle.stroke
       ..strokeWidth = width
-      ..strokeCap = StrokeCap.round;
-    final r = Rect.fromLTRB(inset, inset, size.width - inset, size.height - inset);
+      ..strokeCap = StrokeCap.square;
+    final r = (Offset.zero & size).deflate(inset);
     for (final (c, dx, dy) in [
       (r.topLeft, 1.0, 1.0),
       (r.topRight, -1.0, 1.0),
       (r.bottomLeft, 1.0, -1.0),
       (r.bottomRight, -1.0, -1.0),
     ]) {
-      canvas.drawLine(c, c + Offset(dx * len, 0), p);
-      canvas.drawLine(c, c + Offset(0, dy * len), p);
+      canvas.drawLine(c, c + Offset(dx * length, 0), p);
+      canvas.drawLine(c, c + Offset(0, dy * length), p);
     }
   }
 
   @override
-  bool shouldRepaint(covariant _CornersPainter old) => old.color != color;
+  bool shouldRepaint(covariant CornerMarksPainter old) => old.color != color;
 }
 
-class _AbovePainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final w = size.width, h = size.height;
-    // Table and paper.
-    canvas.drawRect(Rect.fromLTWH(0, h * 0.80, w, h * 0.20), Paint()..color = const Color(0xFFEFE6D8));
-    canvas.drawRect(Rect.fromLTWH(w * 0.14, h * 0.76, w * 0.72, h * 0.05), Paint()..color = const Color(0xFFF2B8B5));
-    // Phone, parallel to the paper.
-    final phone = RRect.fromRectAndRadius(Rect.fromLTWH(w * 0.18, h * 0.16, w * 0.64, h * 0.11), const Radius.circular(4));
-    canvas.drawRRect(phone, Paint()..color = Tokens.ink);
-    canvas.drawCircle(Offset(w * 0.5, h * 0.27 + 1), 2.2, Paint()..color = Tokens.ink);
-    // Dashed view lines down to the paper.
-    final dash = Paint()
-      ..color = Tokens.brand
-      ..strokeWidth = 2;
-    for (final x in [w * 0.30, w * 0.70]) {
-      for (var y = h * 0.34; y < h * 0.72; y += 7) {
-        canvas.drawLine(Offset(x, y), Offset(x, math.min(y + 4, h * 0.72)), dash);
-      }
-    }
-    // Arrow in the middle.
-    final a = Paint()
-      ..color = Tokens.brand
-      ..strokeWidth = 2.5
-      ..strokeCap = StrokeCap.round;
-    canvas.drawLine(Offset(w * 0.5, h * 0.36), Offset(w * 0.5, h * 0.66), a);
-    canvas.drawLine(Offset(w * 0.5, h * 0.67), Offset(w * 0.5 - 6, h * 0.59), a);
-    canvas.drawLine(Offset(w * 0.5, h * 0.67), Offset(w * 0.5 + 6, h * 0.59), a);
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
-}
-
-/// Step 2 — simulated camera with a framing guide (no real camera in the prototype).
+/// Step 1: simulated camera (the prototype has no live camera), or the phone camera / gallery.
 class CameraScreen extends ConsumerWidget {
   const CameraScreen({super.key});
-
-  static const _bg = Color(0xFF111316);
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l = AppLocalizations.of(context);
     final scenario = ref.watch(draftProvider).scenario;
-    return Scaffold(
-      backgroundColor: _bg,
-      appBar: AppBar(
-        backgroundColor: _bg,
-        foregroundColor: Colors.white,
-        titleTextStyle: const TextStyle(
-            fontFamily: 'NotoSans', fontSize: 19, fontWeight: FontWeight.w700, color: Colors.white),
-        title: Text(l.stepOf(2, 4)),
-        bottom: const StepProgress(step: 2, dark: true),
-      ),
-      body: Column(children: [
-        // Demo-only sample chooser.
-        const SampleChips(padding: EdgeInsets.symmetric(horizontal: Tokens.s3)),
-        Expanded(
-          child: LayoutBuilder(builder: (context, c) {
-            final frameW = c.maxWidth - 2 * Tokens.s5;
-            final frameH = math.min(c.maxHeight * 0.6, frameW * 34 / 150 + 56);
-            return Stack(alignment: Alignment.center, children: [
-              // "Live" view: a slightly rotated, shaded paper strip.
-              Transform.rotate(
-                angle: -0.035,
-                child: _PhotoLike(rhythm: rhythmFor(scenario), width: frameW - 12),
-              ),
-              // Frame outline and corner marks.
-              Positioned.fill(
-                child: IgnorePointer(
-                  child: CustomPaint(painter: _FramePainter(Size(frameW, frameH))),
-                ),
-              ),
-              Positioned(
-                top: Tokens.s4,
-                left: Tokens.s4,
-                right: Tokens.s4,
-                child: Center(
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: Tokens.s4, vertical: Tokens.s2 + 2),
-                    decoration: BoxDecoration(
-                        color: Colors.black.withValues(alpha: 0.7), borderRadius: BorderRadius.circular(24)),
-                    child: Row(mainAxisSize: MainAxisSize.min, children: [
-                      const Icon(Icons.crop_free, color: Colors.white, size: 20),
-                      const SizedBox(width: Tokens.s2),
-                      Flexible(
-                        child: Text(l.cameraHint,
-                            style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600)),
-                      ),
-                    ]),
-                  ),
-                ),
-              ),
-            ]);
-          }),
+
+    final view = Center(
+      child: AspectRatio(
+        aspectRatio: 4 / 3,
+        child: Semantics(
+          image: true,
+          label: SamplePicker.name(l, scenario),
+          child: CustomPaint(
+            foregroundPainter: const CornerMarksPainter(color: Colors.white, inset: 12, length: 32, width: 5),
+            child: RawImage(image: DemoPhoto.image(scenario), fit: BoxFit.cover),
+          ),
         ),
-        SafeArea(
-          minimum: const EdgeInsets.only(bottom: Tokens.s5),
-          child: Column(children: [
-            OutlinedButton.icon(
-              style: OutlinedButton.styleFrom(
-                foregroundColor: Colors.white,
-                backgroundColor: Colors.transparent,
-                minimumSize: const Size(0, 48),
-                side: const BorderSide(color: Colors.white54),
-                shape: const StadiumBorder(),
-              ),
-              onPressed: () async {
-                final img = await ImagePicker().pickImage(source: ImageSource.camera, maxWidth: 3000);
-                if (img == null) return;
-                ref.read(draftProvider.notifier).setPhoto(await img.readAsBytes());
-                if (context.mounted) context.push('/new/check');
-              },
-              icon: const Icon(Icons.photo_camera_outlined),
-              label: Text(l.usePhoneCamera),
-            ),
-            const SizedBox(height: Tokens.s4),
-            Semantics(
-              button: true,
-              label: l.takePhoto,
-              child: GestureDetector(
-                onTap: () => context.push('/new/check'),
-                child: Container(
-                  width: 84,
-                  height: 84,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.all(color: Colors.white, width: 5),
+      ),
+    );
+    final hints = Padding(
+      padding: const EdgeInsets.all(Tokens.s4),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Text(l.cameraHint, textAlign: TextAlign.center, style: AppType.lead.copyWith(color: Colors.white)),
+        const SizedBox(height: Tokens.s2),
+        // The guide shows the same three points; a short screen keeps the shutter in reach.
+        if (!isShort(context)) Wrap(alignment: WrapAlignment.center, spacing: Tokens.s4, runSpacing: Tokens.s1, children: [
+          for (final (icon, text) in [
+            (Icons.layers_clear_outlined, l.hintFlat),
+            (Icons.contrast, l.hintDark),
+            (Icons.crop_landscape, l.hintSideways),
+          ])
+            Row(mainAxisSize: MainAxisSize.min, children: [
+              Icon(icon, size: 20, color: Tokens.nightMuted),
+              const SizedBox(width: Tokens.s1 + 2),
+              Text(text, style: AppType.body.copyWith(color: Tokens.nightMuted)),
+            ]),
+        ]),
+      ]),
+    );
+    final shutter = Semantics(
+      button: true,
+      label: l.takePhoto,
+      child: InkWell(
+        customBorder: const CircleBorder(),
+        onTap: () {
+          HapticFeedback.mediumImpact();
+          ref.read(draftProvider.notifier).setPhoto(null);
+          context.push('/new/crop');
+        },
+        child: Container(
+          width: 84,
+          height: 84,
+          padding: const EdgeInsets.all(5),
+          decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 5)),
+          child: const DecoratedBox(decoration: BoxDecoration(color: Colors.white, shape: BoxShape.circle)),
+        ),
+      ),
+    );
+    final gallery = _CameraAction(
+        icon: Icons.photo_library_outlined, label: l.gallery, onTap: () => pickPhoto(context, ref, ImageSource.gallery));
+    final phone = _CameraAction(
+        icon: Icons.photo_camera_outlined, label: l.usePhoneCamera, onTap: () => pickPhoto(context, ref, ImageSource.camera));
+
+    return Scaffold(
+      backgroundColor: Tokens.night,
+      body: Column(children: [
+        FlowHeader(
+          title: l.takePhoto,
+          step: 1,
+          dark: true,
+          trailing: IconButton(
+            tooltip: l.howToPhoto,
+            constraints: const BoxConstraints(minWidth: Tokens.touchMin, minHeight: Tokens.touchMin),
+            icon: const Icon(Icons.help_outline, color: Colors.white),
+            onPressed: () => context.push('/new/guide?from=camera'),
+          ),
+        ),
+        Expanded(
+          child: SafeArea(
+            top: false,
+            child: LayoutBuilder(builder: (context, box) {
+              // Phone held sideways, as the guide asks: controls move to the right edge.
+              if (box.maxWidth > box.maxHeight) {
+                return Row(children: [
+                  Expanded(child: view),
+                  SizedBox(
+                    width: 200,
+                    child: Center(
+                      child: SingleChildScrollView(
+                        child: Column(children: [const SamplePicker(dark: true), phone, shutter, gallery]),
+                      ),
+                    ),
                   ),
-                  padding: const EdgeInsets.all(5),
-                  child: const DecoratedBox(
-                      decoration: BoxDecoration(color: Colors.white, shape: BoxShape.circle)),
+                ]);
+              }
+              return Column(children: [
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: Tokens.s1),
+                  child: SamplePicker(dark: true),
                 ),
-              ),
-            ),
-          ]),
+                // Only the picture and the hint scroll; the shutter never leaves the screen.
+                Expanded(
+                  child: Center(child: SingleChildScrollView(child: Column(children: [view, hints]))),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(Tokens.s2, Tokens.s1, Tokens.s2, Tokens.s4),
+                  child: Row(children: [
+                    Expanded(child: gallery),
+                    shutter,
+                    Expanded(child: phone),
+                  ]),
+                ),
+              ]);
+            }),
+          ),
         ),
       ]),
     );
   }
 }
 
-class _FramePainter extends CustomPainter {
-  _FramePainter(this.frame);
-  final Size frame;
+class _CameraAction extends StatelessWidget {
+  const _CameraAction({required this.icon, required this.label, required this.onTap});
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
 
   @override
-  void paint(Canvas canvas, Size size) {
-    final r = Rect.fromCenter(center: size.center(Offset.zero), width: frame.width, height: frame.height);
-    final hole = RRect.fromRectAndRadius(r, const Radius.circular(14));
-    canvas.drawRRect(
-        hole,
-        Paint()
-          ..color = Colors.white38
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1);
-    canvas.save();
-    canvas.translate(r.left, r.top);
-    _CornersPainter(color: Colors.white, inset: 0, len: 28, width: 5).paint(canvas, Size(r.width, r.height));
-    canvas.restore();
-  }
-
-  @override
-  bool shouldRepaint(covariant _FramePainter old) => old.frame != frame;
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(Tokens.radius),
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: Tokens.touch),
+            child: Padding(
+              padding: const EdgeInsets.all(Tokens.s2),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                Icon(icon, color: Colors.white, size: 28),
+                const SizedBox(height: Tokens.s1),
+                Text(label, textAlign: TextAlign.center, style: AppType.print.copyWith(fontSize: 15, color: Colors.white)),
+              ]),
+            ),
+          ),
+        ),
+      );
 }
 
-/// Demo-only: picks which canned scenario the "analysis" returns.
-class SampleChips extends ConsumerWidget {
-  const SampleChips({super.key, this.padding = EdgeInsets.zero});
-  final EdgeInsets padding;
+/// Demo only: picks which canned scenario the "analysis" returns.
+class SamplePicker extends ConsumerWidget {
+  const SamplePicker({super.key, this.dark = false});
+  final bool dark;
 
   static String name(AppLocalizations l, Scenario s) => switch (s) {
         Scenario.red => l.sampleSt,
@@ -350,211 +351,501 @@ class SampleChips extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l = AppLocalizations.of(context);
     final scenario = ref.watch(draftProvider).scenario;
-    return SizedBox(
-      height: 56,
-      child: ListView(
-        scrollDirection: Axis.horizontal,
-        padding: padding,
-        children: [
-          for (final s in Scenario.values)
-            Padding(
-              padding: const EdgeInsets.only(right: Tokens.s2),
-              child: ChoiceChip(
-                label: Text(name(l, s)),
-                selected: s == scenario,
-                onSelected: (_) => ref.read(draftProvider.notifier).setScenario(s),
-              ),
-            ),
-        ],
+    final fg = dark ? Colors.white : Tokens.ink;
+    return MenuAnchor(
+      menuChildren: [
+        for (final s in Scenario.values)
+          MenuItemButton(
+            style: MenuItemButton.styleFrom(
+                minimumSize: const Size(0, Tokens.touchMin), textStyle: AppType.strong, foregroundColor: Tokens.ink),
+            leadingIcon: Icon(s == scenario ? Icons.check : null),
+            onPressed: () => ref.read(draftProvider.notifier).setScenario(s),
+            child: Text(name(l, s)),
+          ),
+      ],
+      builder: (context, menu, _) => OutlinedButton.icon(
+        style: OutlinedButton.styleFrom(
+          minimumSize: const Size(0, Tokens.touchMin),
+          backgroundColor: Colors.transparent,
+          foregroundColor: fg,
+          textStyle: AppType.strong,
+          side: BorderSide(color: dark ? Tokens.nightMuted : Tokens.control),
+        ),
+        onPressed: () => menu.isOpen ? menu.close() : menu.open(),
+        icon: const Icon(Icons.science_outlined, size: 20),
+        label: Row(mainAxisSize: MainAxisSize.min, children: [
+          Flexible(child: Text(name(l, scenario))),
+          const Icon(Icons.arrow_drop_down),
+        ]),
       ),
     );
   }
 }
 
-class _PhotoLike extends StatelessWidget {
-  const _PhotoLike({required this.rhythm, required this.width, this.overlay = false});
-  final DemoRhythm rhythm;
-  final double width;
-  final bool overlay;
-
-  @override
-  Widget build(BuildContext context) {
-    const seconds = 6.0;
-    final pxPerMm = width / (seconds * 25);
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(6),
-      child: Stack(children: [
-        EcgPaper(rhythm: rhythm, seconds: seconds, pxPerMm: pxPerMm, heightMm: 34, leadLabel: 'II'),
-        // Uneven light, like a phone photo.
-        Positioned.fill(
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [
-                  Colors.white.withValues(alpha: 0.10),
-                  Colors.transparent,
-                  Colors.black.withValues(alpha: rhythm == DemoRhythm.noisy ? 0.38 : 0.12),
-                ],
-              ),
-            ),
-          ),
-        ),
-        if (overlay)
-          EcgPaper(
-            rhythm: rhythm,
-            seconds: seconds,
-            pxPerMm: pxPerMm,
-            heightMm: 34,
-            showPaper: false,
-            traceColor: Tokens.brand.withValues(alpha: 0.85),
-          ),
-      ]),
-    );
-  }
-}
-
-/// Step 3 — quality verdict, detected layout/scale, retake or continue.
-class QualityCheckScreen extends ConsumerWidget {
-  const QualityCheckScreen({super.key});
+/// Step 2: crop to the ECG grid. Uncropped photos are almost never readable (4 % of leads
+/// against 79 % after cropping, photo test of 2026-12-24), so this step cannot be skipped.
+class CropScreen extends ConsumerWidget {
+  const CropScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l = AppLocalizations.of(context);
-    final draft = ref.watch(draftProvider);
-    final scenario = draft.scenario;
-    final photo = draft.photo;
-    final c = demoCase(scenario);
-    final good = c.tech.quality >= 0.6;
-    final t = c.tech;
+    final photo = ref.watch(photoProvider);
+    final found = ref.watch(detectionProvider).value;
+    final quad = ref.watch(draftProvider).quad ?? found?.quad;
+    final image = photo.value;
+    final usable = quad?.isUsable ?? false;
+    final small = AppType.small.copyWith(color: Tokens.nightMuted);
+
     return Scaffold(
-      appBar: AppBar(title: Text(l.stepOf(3, 4)), bottom: const StepProgress(step: 3)),
-      body: ListView(
-        padding: Tokens.pagePadding,
-        children: [
-          Text(l.checkTitle, style: Theme.of(context).textTheme.headlineSmall),
-          const SizedBox(height: Tokens.s4),
-          _QualityVerdict(good: good, text: good ? l.qualityGood : l.qualityPoor),
-          const SizedBox(height: Tokens.s3),
-          if (photo != null) ...[
-            ClipRRect(
-              borderRadius: BorderRadius.circular(Tokens.radius),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxHeight: 280),
-                child: Image.memory(photo, fit: BoxFit.contain, width: double.infinity),
-              ),
+      backgroundColor: Tokens.night,
+      body: Column(children: [
+        FlowHeader(
+          title: l.cropTitle,
+          step: 2,
+          dark: true,
+        ),
+        Expanded(
+          child: photo.hasError
+              ? Padding(
+                  padding: const EdgeInsets.all(Tokens.s4),
+                  child: Align(
+                      alignment: Alignment.topCenter, child: NoticeBox.caution(text: l.photoUnreadable, strong: true)),
+                )
+              : image == null || quad == null
+                  ? const SizedBox.shrink()
+                  : ListView(padding: EdgeInsets.zero, children: [
+                      Center(
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.6),
+                          child: AspectRatio(
+                            aspectRatio: image.width / image.height,
+                            child: _CornerEditor(
+                              image: image,
+                              quad: quad,
+                              onChanged: ref.read(draftProvider.notifier).setQuad,
+                            ),
+                          ),
+                        ),
+                      ),
+                      Padding(
+                        padding: EdgeInsets.fromLTRB(
+                            Tokens.gutter(context), Tokens.s3, Tokens.gutter(context), Tokens.s4),
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                          Text(l.cropHelp, style: AppType.body.copyWith(color: Colors.white)),
+                          if (found?.isStub ?? false) ...[
+                            const SizedBox(height: Tokens.s2),
+                            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                              const Icon(Icons.science_outlined, size: 20, color: Tokens.nightMuted),
+                              const SizedBox(width: Tokens.s2),
+                              Expanded(child: Text(l.cropStub, style: small)),
+                            ]),
+                          ],
+                          const SizedBox(height: Tokens.s2),
+                          Row(children: [
+                            Expanded(
+                                child: Text(l.cropPreview, style: AppType.strong.copyWith(color: Colors.white))),
+                            Expanded(
+                              child: Align(
+                                alignment: Alignment.centerRight,
+                                child: TextButton.icon(
+                                  style: TextButton.styleFrom(foregroundColor: Colors.white),
+                                  onPressed: found == null
+                                      ? null
+                                      : () => ref.read(draftProvider.notifier).setQuad(found.quad),
+                                  icon: const Icon(Icons.restart_alt),
+                                  label: Text(l.cropReset),
+                                ),
+                              ),
+                            ),
+                          ]),
+                          const SizedBox(height: Tokens.s1),
+                          if (usable)
+                            Center(
+                              child: ConstrainedBox(
+                                constraints: const BoxConstraints(maxHeight: 280),
+                                child: FlatPage(image: image, quad: quad, semanticLabel: l.cropPreview),
+                              ),
+                            )
+                          else
+                            NoticeBox.caution(text: l.cropInvalid),
+                          const SizedBox(height: Tokens.s3),
+                          Text(l.foldAsk, style: AppType.body.copyWith(color: Colors.white)),
+                        ]),
+                      ),
+                    ]),
+        ),
+      ]),
+      bottomNavigationBar: BottomActions(
+        dark: true,
+        child: ActionPair(
+          secondary: OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(
+              backgroundColor: Tokens.night,
+              foregroundColor: Colors.white,
+              side: const BorderSide(color: Tokens.nightMuted, width: 1.5),
             ),
-            NoticeBox(text: l.photoDemoNote, icon: Icons.science_outlined, tone: Tokens.caution),
-            SectionTitle(l.demoSample, icon: Icons.science_outlined),
-            const SampleChips(),
-            const SizedBox(height: Tokens.s3),
-          ],
-          Card(
-            clipBehavior: Clip.antiAlias,
-            child: Padding(
-              padding: const EdgeInsets.all(Tokens.s3),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                LayoutBuilder(
-                  builder: (context, box) => Transform.rotate(
-                    angle: -0.02,
-                    child: _PhotoLike(rhythm: rhythmFor(scenario), width: box.maxWidth, overlay: true),
-                  ),
-                ),
-                const SizedBox(height: Tokens.s3),
-                Row(children: [
-                  Container(
-                    width: 20,
-                    height: 4,
-                    decoration: BoxDecoration(color: Tokens.brand, borderRadius: BorderRadius.circular(2)),
-                  ),
-                  const SizedBox(width: Tokens.s2),
-                  Expanded(child: Text(l.overlayLegend, style: const TextStyle(fontSize: 14, color: Tokens.inkMuted))),
-                ]),
-              ]),
-            ),
-          ),
-          SectionTitle(l.detected, icon: Icons.tune),
-          Card(
-            child: Column(children: [
-              _kv(l.paperSpeed, t.speedMmS != null ? '${t.speedMmS} mm/s' : l.notFound),
-              const Divider(),
-              _kv(l.gain, t.gainMmMv != null ? '${t.gainMmMv} mm/mV' : l.notFound, warn: t.gainMmMv == null),
-              const Divider(),
-              _kv(l.leadsFound, '${t.leadsFound}'),
-              const Divider(),
-              _kv(l.layout, t.layout),
-            ]),
-          ),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton.icon(
-              onPressed: () {},
-              icon: const Icon(Icons.edit_outlined, size: 18),
-              label: Text(l.correctValues),
-            ),
-          ),
-        ],
-      ),
-      bottomNavigationBar: SafeArea(
-        minimum: const EdgeInsets.fromLTRB(Tokens.s4, Tokens.s2, Tokens.s4, Tokens.s4),
-        // When the photo is poor, Retake is the primary action and comes first.
-        child: () {
-          final retake = (good ? OutlinedButton.icon : FilledButton.icon)(
-            onPressed: () => context.pop(),
+            onPressed: () => retakePhoto(context, ref),
             icon: const Icon(Icons.replay),
             label: Text(l.retake),
-          );
-          final cont = (good ? FilledButton.icon : OutlinedButton.icon)(
-            onPressed: () => context.push('/new/patient'),
-            icon: const Icon(Icons.arrow_forward),
-            label: Text(l.usePhoto),
-          );
-          return good ? ActionPair(secondary: retake, primary: cont) : ActionPair(secondary: cont, primary: retake);
-        }(),
+          ),
+          primary: FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Colors.white,
+              foregroundColor: Tokens.ink,
+              disabledBackgroundColor: Tokens.nightRaised,
+              disabledForegroundColor: Tokens.nightMuted,
+            ),
+            onPressed: usable && image != null
+                ? () {
+                    ref.read(draftProvider.notifier).setQuad(quad!);
+                    context.push('/new/check');
+                  }
+                : null,
+            child: Text(l.usePhoto),
+          ),
+        ),
       ),
     );
   }
-
-  Widget _kv(String k, String v, {bool warn = false}) => Padding(
-        padding: const EdgeInsets.symmetric(horizontal: Tokens.s4, vertical: Tokens.s3),
-        child: Row(children: [
-          Expanded(child: Text(k, style: const TextStyle(fontSize: 15, color: Tokens.inkMuted))),
-          if (warn) ...[
-            const Icon(Icons.warning_amber_rounded, size: 18, color: Tokens.caution),
-            const SizedBox(width: Tokens.s1),
-          ],
-          Text(v,
-              style: TextStyle(
-                  fontSize: 16, fontWeight: FontWeight.w700, color: warn ? Tokens.caution : Tokens.ink)),
-        ]),
-      );
 }
 
-/// The photo-quality decision, shown first on the check screen.
-/// Uses its own tones, not the urgency palette: photo quality is not a result.
-class _QualityVerdict extends StatelessWidget {
-  const _QualityVerdict({required this.good, required this.text});
-  final bool good;
-  final String text;
+/// Drag gesture that wins over the scroll view as soon as a finger lands on a corner.
+class _EagerPan extends PanGestureRecognizer {
+  @override
+  void addAllowedPointer(PointerDownEvent event) {
+    super.addAllowedPointer(event);
+    resolve(GestureDisposition.accepted);
+  }
+}
+
+/// The photo with four movable corners. A corner can be dragged, or tapped and then placed
+/// with a second tap (WCAG 2.5.7: dragging is never the only way).
+class _CornerEditor extends StatefulWidget {
+  const _CornerEditor({required this.image, required this.quad, required this.onChanged});
+  final ui.Image image;
+  final PageQuad quad;
+  final ValueChanged<PageQuad> onChanged;
+
+  @override
+  State<_CornerEditor> createState() => _CornerEditorState();
+}
+
+class _CornerEditorState extends State<_CornerEditor> {
+  static const _target = 56.0;
+
+  /// Corner chosen for tap-to-place; cleared after it has been placed.
+  int? _selected;
+  int? _dragging;
+
+  /// Finger position minus corner position, so the corner does not jump under the finger.
+  Offset _grab = Offset.zero;
 
   @override
   Widget build(BuildContext context) {
-    final c = good ? const Color(0xFF1B6E3C) : Tokens.caution;
+    final l = AppLocalizations.of(context);
+    final names = [l.cornerTl, l.cornerTr, l.cornerBr, l.cornerBl];
+    return LayoutBuilder(builder: (context, box) {
+      final size = box.biggest;
+      final corners = widget.quad.scaled(size);
+      void place(int i, Offset at) =>
+          widget.onChanged(widget.quad.withCorner(i, Offset(at.dx / size.width, at.dy / size.height)));
+
+      return Stack(clipBehavior: Clip.none, children: [
+        Positioned.fill(
+          child: GestureDetector(
+            onTapUp: _selected == null
+                ? null
+                : (d) {
+                    place(_selected!, d.localPosition);
+                    setState(() => _selected = null);
+                  },
+            child: RepaintBoundary(child: CustomPaint(painter: PhotoPainter(widget.image))),
+          ),
+        ),
+        Positioned.fill(
+          child: IgnorePointer(child: CustomPaint(painter: _QuadPainter(corners, widget.quad.isUsable, _selected ?? _dragging))),
+        ),
+        for (final (i, c) in corners.indexed)
+          Positioned(
+            // The target stays inside the photo, so an edge corner is as easy to hit.
+            left: (c.dx - _target / 2).clamp(0.0, size.width - _target),
+            top: (c.dy - _target / 2).clamp(0.0, size.height - _target),
+            width: _target,
+            height: _target,
+            child: Semantics(
+              button: true,
+              selected: _selected == i,
+              label: names[i],
+              onTap: () => setState(() => _selected = _selected == i ? null : i),
+              child: RawGestureDetector(
+                behavior: HitTestBehavior.opaque,
+                gestures: {
+                  _EagerPan: GestureRecognizerFactoryWithHandlers<_EagerPan>(
+                    _EagerPan.new,
+                    (g) => g
+                      ..dragStartBehavior = DragStartBehavior.down
+                      ..onDown = ((d) {
+                        final o = (context.findRenderObject()! as RenderBox).globalToLocal(d.globalPosition);
+                        _grab = o - corners[i];
+                        setState(() => _dragging = i);
+                      })
+                      ..onUpdate = ((d) {
+                        final o = (context.findRenderObject()! as RenderBox).globalToLocal(d.globalPosition);
+                        _moved = true;
+                        place(i, o - _grab);
+                      })
+                      ..onEnd = ((_) => _release(i))
+                      ..onCancel = (() => _release(i)),
+                  ),
+                },
+              ),
+            ),
+          ),
+        if (_dragging != null) _loupe(size, corners[_dragging!]),
+      ]);
+    });
+  }
+
+  bool _moved = false;
+
+  void _release(int i) {
+    if (!mounted) return;
+    setState(() {
+      // A press without movement selects the corner for tap-to-place.
+      _selected = _moved ? null : (_selected == i ? null : i);
+      _dragging = null;
+      _moved = false;
+    });
+  }
+
+  /// Enlarged view of the corner under the finger, on the far side of the photo.
+  Widget _loupe(Size size, Offset c) {
+    const d = 116.0, zoom = 3.0;
+    return Positioned(
+      left: c.dx < size.width / 2 ? size.width - d - Tokens.s2 : Tokens.s2,
+      top: Tokens.s2,
+      width: d,
+      height: d,
+      child: IgnorePointer(
+        child: DecoratedBox(
+          position: DecorationPosition.foreground,
+          decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 3)),
+          child: ClipOval(child: CustomPaint(painter: _LoupePainter(widget.image, size, c, zoom))),
+        ),
+      ),
+    );
+  }
+}
+
+class _LoupePainter extends CustomPainter {
+  const _LoupePainter(this.image, this.view, this.at, this.zoom);
+  final ui.Image image;
+  final Size view;
+  final Offset at;
+  final double zoom;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.drawRect(Offset.zero & size, Paint()..color = Tokens.night);
+    canvas.save();
+    canvas.translate(size.width / 2, size.height / 2);
+    canvas.scale(zoom);
+    canvas.translate(-at.dx, -at.dy);
+    PhotoPainter(image).paint(canvas, view);
+    canvas.restore();
+    final p = Paint()
+      ..color = Tokens.reading
+      ..strokeWidth = 2;
+    final c = size.center(Offset.zero);
+    canvas.drawLine(c - const Offset(18, 0), c + const Offset(18, 0), p);
+    canvas.drawLine(c - const Offset(0, 18), c + const Offset(0, 18), p);
+  }
+
+  @override
+  bool shouldRepaint(covariant _LoupePainter old) => old.at != at || old.image != image;
+}
+
+class _QuadPainter extends CustomPainter {
+  const _QuadPainter(this.corners, this.usable, this.active);
+  final List<Offset> corners;
+  final bool usable;
+  final int? active;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final area = Path()..addPolygon(corners, true);
+    canvas.drawPath(
+        Path()
+          ..fillType = PathFillType.evenOdd
+          ..addRect(Offset.zero & size)
+          ..addPolygon(corners, true),
+        Paint()..color = Colors.black.withValues(alpha: 0.5));
+    // A white line with a cobalt core stays visible on paper and on a dark table.
+    for (final (color, width) in [(Colors.white, 5.0), (Tokens.reading, 2.5)]) {
+      canvas.drawPath(
+          area,
+          Paint()
+            ..color = color
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = usable ? width : width / 2);
+    }
+    for (final (i, c) in corners.indexed) {
+      final on = i == active;
+      canvas.drawCircle(c, on ? 17 : 14, Paint()..color = Colors.white);
+      canvas.drawCircle(c, on ? 13 : 10.5, Paint()..color = Tokens.reading);
+      canvas.drawCircle(c, on ? 5 : 2.5, Paint()..color = Colors.white);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _QuadPainter old) => true;
+}
+
+/// Step 3: can the page be read? The verdict first, then the flattened page to compare with
+/// what the app read, then the detected values.
+class QualityCheckScreen extends ConsumerStatefulWidget {
+  const QualityCheckScreen({super.key});
+
+  @override
+  ConsumerState<QualityCheckScreen> createState() => _QualityCheckScreenState();
+}
+
+class _QualityCheckScreenState extends ConsumerState<QualityCheckScreen> {
+  bool _reading = true;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final draft = ref.watch(draftProvider);
+    final image = ref.watch(photoProvider).value;
+    final found = ref.watch(detectionProvider).value;
+    final quad = draft.quad ?? found?.quad;
+    final own = draft.photo != null;
+    final t = demoCase(draft.scenario).tech;
+    final good = t.quality >= 0.6;
+    final g = Tokens.gutter(context);
+
+    final retake = (good ? OutlinedButton.icon : FilledButton.icon)(
+      onPressed: () => retakePhoto(context, ref),
+      icon: const Icon(Icons.replay),
+      label: Text(l.retake),
+    );
+    final next = good
+        ? FilledButton(onPressed: () => context.push('/new/patient'), child: Text(l.usePhoto))
+        : OutlinedButton(onPressed: () => context.push('/new/patient'), child: Text(l.usePhoto));
+
+    return Scaffold(
+      body: Column(children: [
+        FlowHeader(title: l.checkTitle, step: 3),
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsets.only(top: Tokens.s2, bottom: Tokens.s4),
+            children: [
+              Padding(
+                padding: EdgeInsets.symmetric(horizontal: g),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  if (own) ...[
+                    NoticeBox.caution(text: l.photoDemoNote, icon: Icons.science_outlined),
+                    const SizedBox(height: Tokens.s2),
+                    const Align(alignment: Alignment.centerLeft, child: SamplePicker()),
+                    const SizedBox(height: Tokens.s3),
+                  ],
+                  _QualityVerdict(
+                    good: good,
+                    text: good ? l.qualityGood : l.qualityPoor,
+                    reason: !good && (found?.foldSuspected ?? false) ? l.qualityFold : null,
+                  ),
+                  const SizedBox(height: Tokens.s4),
+                ]),
+              ),
+              if (image != null && quad != null)
+                Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxHeight: 420),
+                    child: FlatPage(
+                      image: image,
+                      quad: quad,
+                      readingOf: !own && _reading ? draft.scenario : null,
+                      semanticLabel: _reading && !own ? l.overlayLegend : l.cropPreview,
+                    ),
+                  ),
+                ),
+              Padding(
+                padding: EdgeInsets.symmetric(horizontal: g),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  if (!own) ...[
+                    const SizedBox(height: Tokens.s3),
+                    OptionBar<bool>(
+                      options: [(false, l.viewPaper), (true, l.viewReading)],
+                      selected: _reading,
+                      onSelected: (v) => setState(() => _reading = v),
+                    ),
+                    const SizedBox(height: Tokens.s2),
+                    Row(children: [
+                      const ColoredBox(color: Tokens.reading, child: SizedBox(width: 20, height: 4)),
+                      const SizedBox(width: Tokens.s2),
+                      Expanded(child: Text(l.overlayLegend, style: AppType.small)),
+                    ]),
+                  ],
+                  SectionTitle(l.technical, top: Tokens.s5),
+                  ValueRow(l.paperSpeed, t.speedMmS != null ? '${t.speedMmS} mm/s' : l.notFound, warn: t.speedMmS == null),
+                  const Divider(),
+                  ValueRow(l.gain, t.gainMmMv != null ? '${t.gainMmMv} mm/mV' : l.notFound, warn: t.gainMmMv == null),
+                  const Divider(),
+                  ValueRow(l.leadsFound, '${t.leadsFound} · ${t.layout}'),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton(
+                      // Correction is not built yet; say so instead of doing nothing.
+                      onPressed: () => ScaffoldMessenger.of(context)
+                          .showSnackBar(SnackBar(content: Text(l.correctDemo))),
+                      child: Text(l.correctValues),
+                    ),
+                  ),
+                ]),
+              ),
+            ],
+          ),
+        ),
+      ]),
+      // When the photo is poor, Retake is the main button.
+      bottomNavigationBar: BottomActions(
+        child: good ? ActionPair(secondary: retake, primary: next) : ActionPair(secondary: next, primary: retake),
+      ),
+    );
+  }
+}
+
+/// The photo-quality decision. It never uses an urgency colour: a readable photo is not a
+/// green result (hazards H-05, H-06).
+class _QualityVerdict extends StatelessWidget {
+  const _QualityVerdict({required this.good, required this.text, this.reason});
+  final bool good;
+  final String text;
+  final String? reason;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = good ? Tokens.reading : Tokens.caution;
     return Container(
-      width: double.infinity,
       padding: const EdgeInsets.all(Tokens.s4),
       decoration: BoxDecoration(
-        color: Color.alphaBlend(c.withValues(alpha: 0.08), Tokens.card),
+        color: good ? Tokens.readingSoft : Tokens.cautionSoft,
         borderRadius: BorderRadius.circular(Tokens.radius),
-        border: Border.all(color: c.withValues(alpha: 0.5), width: 1.5),
+        border: good ? null : Border.all(color: c, width: 1.5),
       ),
-      child: Row(children: [
-        Icon(good ? Icons.check_circle : Icons.warning_rounded, color: c, size: 32),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        ExcludeSemantics(child: Icon(good ? Icons.document_scanner_outlined : Icons.broken_image_outlined, color: c, size: 32)),
         const SizedBox(width: Tokens.s3),
         Expanded(
-          child: Text(text,
-              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, height: 1.3, color: Tokens.ink)),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(text, style: AppType.heading),
+            if (reason != null) ...[
+              const SizedBox(height: Tokens.s1),
+              Text(reason!, style: AppType.body),
+            ],
+          ]),
         ),
       ]),
     );

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:printing/printing.dart';
@@ -10,211 +11,133 @@ import '../state/app_state.dart';
 import '../theme/tokens.dart';
 import '../widgets/common.dart';
 import '../widgets/ecg_trace.dart';
+import '../widgets/urgency.dart';
 import 'patient_screen.dart' show symptomLabel;
 
+/// The result. Order: how urgent, what to do first, the other steps, then the evidence.
 class ResultScreen extends ConsumerWidget {
   const ResultScreen({super.key, required this.caseId, this.fresh = false});
   final String caseId;
+
+  /// Opened straight from the analysis (not from History).
   final bool fresh;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l = AppLocalizations.of(context);
     final lang = langOf(ref);
-    final cases = ref.watch(casesProvider);
-    final c = cases.firstWhere((e) => e.id == caseId, orElse: () => cases.first);
-    final s = Tokens.urgency(c.urgency);
-    final t = Theme.of(context).textTheme;
-    final serious = c.symptoms.intersection({Symptom.chestPain, Symptom.breathless, Symptom.fainting});
+    final c = ref.watch(casesProvider).where((e) => e.id == caseId).firstOrNull;
+    // Never fall back to another case: that would show another patient's result.
+    if (c == null) {
+      return Scaffold(
+        body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          FlowHeader(title: l.result),
+          Padding(padding: const EdgeInsets.symmetric(horizontal: Tokens.s4), child: EmptyState(text: l.caseNotFound)),
+        ]),
+        bottomNavigationBar:
+            BottomActions(child: FilledButton(onPressed: () => context.go('/home'), child: Text(l.done))),
+      );
+    }
+
+    final g = Tokens.gutter(context);
+    final side = EdgeInsets.symmetric(horizontal: g);
+    final actions = _Actions(c: c, fresh: fresh);
+    final short = isShort(context);
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(l.result),
-        leading: IconButton(
-          icon: Icon(fresh ? Icons.close : Icons.arrow_back),
-          tooltip: fresh ? l.done : null,
-          onPressed: () => fresh ? context.go('/home') : context.pop(),
-        ),
-        actions: [
-          IconButton(
-            tooltip: l.savePdf,
-            icon: const Icon(Icons.picture_as_pdf_outlined),
-            onPressed: () => _exportPdf(context, c, l, lang),
+      body: SingleChildScrollView(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          _Hero(
+            c: c,
+            fresh: fresh,
+            lang: lang,
+            onPdf: () => _exportPdf(context, c, l, lang),
+            // Symptoms override reassurance: an unwell patient is never "fine" because of the ECG.
+            symptomNotice: c.overridingSymptoms.isEmpty
+                ? null
+                : l.symptomsOverride(c.overridingSymptoms.map((x) => symptomLabel(l, x)).join(', ')),
           ),
-          const SizedBox(width: Tokens.s1),
-        ],
-      ),
-      body: ListView(
-        padding: Tokens.pagePadding,
-        children: [
-          UrgencyBanner(urgency: c.urgency, headline: c.headline.of(lang), heartRate: c.heartRate),
-
-          // Symptoms override reassurance: an unwell patient is never "fine" because of the ECG.
-          if (serious.isNotEmpty && c.urgency != Urgency.red)
-            NoticeBox(
-              text: l.symptomsOverride(serious.map((x) => symptomLabel(l, x)).join(', ')),
-              icon: Icons.priority_high,
-              tone: Tokens.urgency(Urgency.red).bg,
-              strong: true,
-            ),
-
-          SectionTitle(l.whatToDo, icon: Icons.checklist),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: Tokens.s2),
-              child: Column(children: [
-                for (var i = 0; i < c.steps.length; i++)
-                  _StepRow(
-                    n: i + 1,
-                    step: c.steps[i],
-                    lang: lang,
-                    style: s,
-                    last: i == c.steps.length - 1,
-                  ),
-              ]),
-            ),
-          ),
-          if (c.urgency == Urgency.red)
-            Padding(
-              padding: const EdgeInsets.only(top: Tokens.s3),
-              child: FilledButton.icon(
-                style: FilledButton.styleFrom(backgroundColor: s.bg, foregroundColor: s.fg),
-                onPressed: () => _forward(context, ref, c, l),
-                icon: const Icon(Icons.send_outlined),
-                label: Text(l.sendToExpert),
-              ),
-            ),
-
-          // Findings sit next to the trace they were read from, so the user can check them.
-          SectionTitle(l.findings, icon: Icons.search),
-          Card(
-            clipBehavior: Clip.antiAlias,
+          Padding(
+            padding: side,
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(Tokens.s4, Tokens.s3, Tokens.s4, Tokens.s2),
-                child: Row(children: [
-                  const Icon(Icons.show_chart, size: 18, color: Tokens.inkMuted),
-                  const SizedBox(width: Tokens.s2),
-                  Expanded(
-                      child: Text(l.ecgTrace,
-                          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Tokens.inkMuted))),
-                  const Icon(Icons.swipe, size: 18, color: Tokens.inkMuted),
-                ]),
-              ),
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: EcgPaper(
-                  rhythm: c.rhythm,
-                  seconds: 10,
-                  pxPerMm: 3.2,
-                  heightMm: 32,
-                  highlights: c.highlights,
-                  leadLabel: 'II',
+              for (final (i, step) in c.steps.indexed.skip(1)) ...[
+                if (i > 1) const Divider(),
+                _Step(n: i + 1, step: step, lang: lang),
+              ],
+              SectionTitle(l.findings),
+              for (final f in c.findings) _FindingRow(finding: f, lang: lang),
+              const SizedBox(height: Tokens.s3),
+              Row(children: [
+                Expanded(
+                  child: Text.rich(TextSpan(style: AppType.small, children: [
+                    TextSpan(text: l.ecgTrace, style: const TextStyle(color: Tokens.ink, fontWeight: FontWeight.w700)),
+                    TextSpan(text: '\n${l.demoTrace}'),
+                  ])),
                 ),
-              ),
+                TextButton.icon(
+                  icon: const Icon(Icons.zoom_in),
+                  label: Text(l.enlarge),
+                  onPressed: () => Navigator.of(context, rootNavigator: true).push(MaterialPageRoute<void>(
+                    fullscreenDialog: true,
+                    builder: (_) => TraceFullScreen(rhythm: c.rhythm, highlights: c.highlights),
+                  )),
+                ),
+              ]),
+              const SizedBox(height: Tokens.s1),
+            ]),
+          ),
+          // The paper runs edge to edge, like the strip on the table.
+          TraceViewer(key: ValueKey(c.id), rhythm: c.rhythm, highlights: c.highlights),
+          Padding(
+            padding: side,
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               if (c.highlights.isNotEmpty)
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(Tokens.s4, Tokens.s3 - 2, Tokens.s4, Tokens.s3),
+                  padding: const EdgeInsets.only(top: Tokens.s2),
                   child: Row(children: [
                     Container(
-                      width: 16,
-                      height: 16,
+                      width: 18,
+                      height: 18,
                       decoration: BoxDecoration(
-                        color: Tokens.highlight.withValues(alpha: 0.16),
-                        border: Border.all(color: Tokens.highlight, width: 1.5),
-                        borderRadius: BorderRadius.circular(3),
+                        color: Tokens.reading.withValues(alpha: 0.13),
+                        border: const Border.symmetric(horizontal: BorderSide(color: Tokens.reading, width: 3)),
                       ),
                     ),
                     const SizedBox(width: Tokens.s2),
-                    Expanded(child: Text(l.highlightLegend, style: const TextStyle(fontSize: 13, color: Tokens.inkMuted))),
+                    Expanded(child: Text(l.highlightLegend, style: AppType.small)),
                   ]),
-                )
-              else
-                const SizedBox(height: Tokens.s2),
+                ),
+              for (final n in c.extraNotices) ...[
+                const SizedBox(height: Tokens.s3),
+                NoticeBox(text: _notice(l, n), icon: Icons.report_outlined, tone: Tokens.ink, strong: true),
+              ],
+              SectionTitle(l.technical),
+              ValueRow(l.paperSpeed, '${c.tech.speedMmS ?? '—'} mm/s', warn: c.tech.speedMmS == null),
+              const Divider(),
+              ValueRow(l.gain, '${c.tech.gainMmMv ?? '—'} mm/mV', warn: c.tech.gainMmMv == null),
+              const Divider(),
+              ValueRow(l.leadsFound, '${c.tech.leadsFound} · ${c.tech.layout}'),
+              const Divider(),
+              ValueRow(l.imageQuality, '${(c.tech.quality * 100).round()} / 100', warn: c.tech.quality < 0.6),
+              const Divider(),
+              const SizedBox(height: Tokens.s3),
+              Text('${l.versions('0.1.0-demo', 'none (demo)', '2026-11-04')}\n${l.caseId}: ${c.id}',
+                  style: AppType.small),
+              const SizedBox(height: Tokens.s5),
+              if (short) ...[actions, const SizedBox(height: Tokens.s5)],
             ]),
           ),
-          for (final f in c.findings) ...[
-            const SizedBox(height: Tokens.s2),
-            _FindingCard(finding: f, lang: lang),
-          ],
-          for (final n in c.extraNotices) NoticeBox(text: _notice(l, n), icon: Icons.report_outlined, strong: true),
-
-          SectionTitle(l.technical, icon: Icons.tune),
-          Card(
-            child: Column(children: [
-              _kv(l.paperSpeed, '${c.tech.speedMmS ?? '—'} mm/s'),
-              const Divider(),
-              _kv(l.gain, '${c.tech.gainMmMv ?? '—'} mm/mV'),
-              const Divider(),
-              _kv(l.leadsFound, '${c.tech.leadsFound} · ${c.tech.layout}'),
-              const Divider(),
-              _kv(l.imageQuality, '${(c.tech.quality * 100).round()} / 100'),
-            ]),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(Tokens.s1, Tokens.s2, Tokens.s1, 0),
-            child: Text('${l.versions('0.1.0-demo', 'none (demo)', '2026-11-04')}\n${l.caseId}: ${c.id}',
-                style: t.bodySmall),
-          ),
-          const SizedBox(height: Tokens.s5),
-          ActionPair(
-            secondary: OutlinedButton.icon(
-              onPressed: () => _forward(context, ref, c, l),
-              icon: const Icon(Icons.send_outlined),
-              label: Text(l.sendShort),
-            ),
-            primary: FilledButton(
-              onPressed: () => context.go('/home'),
-              child: Text(l.done),
-            ),
-          ),
-        ],
+        ]),
       ),
-      bottomNavigationBar: const SafeArea(child: DisclaimerBar()),
+      bottomNavigationBar: DisclaimerBar(actions: short ? null : actions),
     );
   }
-
-  Widget _kv(String k, String v) => Padding(
-        padding: const EdgeInsets.symmetric(horizontal: Tokens.s4, vertical: Tokens.s3 - 1),
-        child: Row(children: [
-          Expanded(child: Text(k, style: const TextStyle(fontSize: 15, color: Tokens.inkMuted))),
-          const SizedBox(width: Tokens.s2),
-          Text(v, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
-        ]),
-      );
 
   String _notice(AppLocalizations l, Notice n) => switch (n) {
         Notice.rhythmOnly => l.noticeRhythmOnly,
         Notice.afConfirm => l.noticeAf,
         Notice.acsNotExcluded => l.noticeAcs,
       };
-
-  void _forward(BuildContext context, WidgetRef ref, EcgCase c, AppLocalizations l) {
-    showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      builder: (ctx) => Padding(
-        padding: const EdgeInsets.fromLTRB(Tokens.s5 - 4, 0, Tokens.s5 - 4, Tokens.s5),
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(l.sendToExpert, style: Theme.of(ctx).textTheme.titleLarge),
-          const SizedBox(height: Tokens.s2),
-          Text(l.forwardConsent, style: Theme.of(ctx).textTheme.bodyLarge),
-          const SizedBox(height: Tokens.s4),
-          FilledButton.icon(
-            icon: const Icon(Icons.send_outlined),
-            onPressed: () {
-              ref.read(casesProvider.notifier).markForwarded(c.id);
-              Navigator.pop(ctx);
-              _snack(context, ref.read(settingsProvider).online ? l.forwardSent : l.forwardQueued);
-            },
-            label: Text(l.send),
-          ),
-          const SizedBox(height: Tokens.s2),
-          OutlinedButton(onPressed: () => Navigator.pop(ctx), child: Text(l.cancel)),
-        ]),
-      ),
-    );
-  }
 
   Future<void> _exportPdf(BuildContext context, EcgCase c, AppLocalizations l, String lang) async {
     try {
@@ -225,71 +148,214 @@ class ResultScreen extends ConsumerWidget {
       if (context.mounted) _snack(context, l.pdfFailed);
     }
   }
-
-  void _snack(BuildContext context, String msg) =>
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
 }
 
-/// One numbered action step, with a line joining it to the next step.
-class _StepRow extends StatelessWidget {
-  const _StepRow({required this.n, required this.step, required this.lang, required this.style, required this.last});
-  final int n;
-  final ActionStep step;
+void _snack(BuildContext context, String msg) =>
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+
+/// The level colour floods the top of the screen, status bar included: sign, word, headline,
+/// heart rate and the first action. Grey is a dashed frame on a pale ground instead.
+class _Hero extends StatelessWidget {
+  const _Hero({
+    required this.c,
+    required this.fresh,
+    required this.lang,
+    required this.onPdf,
+    this.symptomNotice,
+  });
+  final EcgCase c;
+  final bool fresh;
   final String lang;
-  final UrgencyStyle style;
-  final bool last;
+  final VoidCallback onPdf;
+  final String? symptomNotice;
 
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
-    return IntrinsicHeight(
-      child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        SizedBox(
-          width: 64,
-          child: Column(children: [
-            const SizedBox(height: Tokens.s3),
-            Container(
-              width: 34,
-              height: 34,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: style.bg,
-                shape: BoxShape.circle,
-                border: style.border != null ? Border.all(color: style.border!, width: 2) : null,
-              ),
-              child: Text('$n', style: TextStyle(color: style.fg, fontWeight: FontWeight.w800, fontSize: 16)),
-            ),
-            if (!last)
-              Expanded(
-                child: Container(
-                  width: 2,
-                  margin: const EdgeInsets.only(top: Tokens.s1),
-                  color: Tokens.outline,
+    final s = Tokens.urgency(c.urgency);
+    final grey = c.urgency == Urgency.grey;
+    final g = Tokens.gutter(context);
+    final word = urgencyLabel(l, c.urgency);
+    final headline = c.headline.of(lang);
+
+    final rate =
+        c.heartRate == null ? null : _HeartRate(text: l.bpm(c.heartRate!), n: c.heartRate!, color: s.fg);
+    final wordText =
+        FitWords(word, style: AppType.display.copyWith(color: s.fg), sizes: const [34, 30, 26, 22, 18]);
+
+    final message = Semantics(
+      container: true,
+      header: true,
+      label: '$word. $headline${c.heartRate != null ? '. ${l.bpm(c.heartRate!)}' : ''}',
+      child: ExcludeSemantics(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          // On small screens and with large text the word gets the full width, and the heart
+          // rate moves up next to the sign, so the first step still starts on the first screen.
+          if (rate != null && isTight(context)) ...[
+            Row(children: [
+              UrgencyMark(c.urgency, size: 52, onLevel: true),
+              const SizedBox(width: Tokens.s4),
+              Expanded(child: rate),
+            ]),
+            const SizedBox(height: Tokens.s2),
+            wordText,
+          ] else
+            Row(children: [
+              UrgencyMark(c.urgency, size: 60, onLevel: true),
+              const SizedBox(width: Tokens.s4),
+              Expanded(child: wordText),
+            ]),
+          const SizedBox(height: Tokens.s2),
+          Text(headline, style: AppType.lead.copyWith(color: s.fg)),
+          if (rate != null && !isTight(context)) ...[const SizedBox(height: Tokens.s2), rate],
+        ]),
+      ),
+    );
+
+    final hero = ColoredBox(
+      color: s.bg,
+      child: SafeArea(
+        bottom: false,
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(g, 0, g, Tokens.s4),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Transform.translate(
+              offset: const Offset(-Tokens.s3, 0),
+              child: Row(children: [
+                IconButton(
+                  constraints: const BoxConstraints(minWidth: Tokens.touchMin, minHeight: Tokens.touch),
+                  icon: Icon(fresh ? Icons.close : Icons.arrow_back, color: s.fg),
+                  tooltip: fresh ? l.done : MaterialLocalizations.of(context).backButtonTooltip,
+                  onPressed: () => !fresh && context.canPop() ? context.pop() : context.go('/home'),
                 ),
+                Expanded(child: Text(l.result, style: AppType.strong.copyWith(color: s.fg))),
+                Tooltip(
+                  message: l.savePdf,
+                  child: TextButton.icon(
+                    style: TextButton.styleFrom(
+                        foregroundColor: s.fg, textStyle: AppType.strong, padding: EdgeInsets.zero),
+                    onPressed: onPdf,
+                    icon: const Icon(Icons.picture_as_pdf_outlined),
+                    label: const Text('PDF'),
+                  ),
+                ),
+              ]),
+            ),
+            if (grey)
+              CustomPaint(
+                foregroundPainter: DashedBorderPainter(color: s.border!, radius: Tokens.radius, width: 3),
+                child: Padding(padding: const EdgeInsets.all(Tokens.s4), child: message),
+              )
+            else
+              message,
+            if (symptomNotice != null) ...[
+              const SizedBox(height: Tokens.s4),
+              NoticeBox(
+                text: symptomNotice!,
+                icon: Icons.priority_high,
+                tone: Tokens.urgency(Urgency.red).bg,
+                fill: Tokens.page,
+                strong: true,
               ),
+            ],
+            const SizedBox(height: Tokens.s4),
+            Material(
+              color: Tokens.page,
+              borderRadius: BorderRadius.circular(Tokens.radius),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(Tokens.s4, Tokens.s3, Tokens.s4, 0),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Semantics(header: true, child: Text(l.whatToDo, style: AppType.heading)),
+                  _Step(n: 1, step: c.steps.first, lang: lang, first: true),
+                ]),
+              ),
+            ),
           ]),
         ),
+      ),
+    );
+
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: s.fg == Colors.white ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
+      // A new result arrives as a short wash of colour from the top. It is only decoration:
+      // the content is there from the first frame, and reduced motion removes it.
+      child: fresh
+          ? TweenAnimationBuilder<double>(
+              tween: Tween(begin: 0.85, end: 1),
+              duration: Tokens.motion(context, Tokens.base),
+              curve: Tokens.curve,
+              builder: (_, v, child) => Opacity(opacity: v, child: child),
+              child: hero,
+            )
+          : hero,
+    );
+  }
+}
+
+/// Heart rate with a large number and a smaller unit, whatever the word order of the language.
+class _HeartRate extends StatelessWidget {
+  const _HeartRate({required this.text, required this.n, required this.color});
+  final String text;
+  final int n;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final i = text.indexOf('$n');
+    final unit = AppType.lead.copyWith(color: color);
+    return Row(children: [
+      Icon(Icons.favorite, size: 24, color: color),
+      const SizedBox(width: Tokens.s2),
+      Flexible(
+        child: Text.rich(TextSpan(children: [
+          if (i > 0) TextSpan(text: text.substring(0, i), style: unit),
+          TextSpan(text: '$n', style: AppType.number.copyWith(color: color)),
+          TextSpan(text: text.substring(i + '$n'.length), style: unit),
+        ])),
+      ),
+    ]);
+  }
+}
+
+/// One action step: large number, text, source (D10).
+class _Step extends StatelessWidget {
+  const _Step({required this.n, required this.step, required this.lang, this.first = false});
+  final int n;
+  final ActionStep step;
+  final String lang;
+  final bool first;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    return Padding(
+      padding: EdgeInsets.fromLTRB(0, first ? Tokens.s2 : Tokens.s4, 0, Tokens.s4),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        SizedBox(
+          // Steps on the page line up with the step inside the white panel.
+          width: first ? Tokens.s6 : Tokens.s7,
+          child: Text('$n',
+              textAlign: first ? TextAlign.start : TextAlign.center,
+              style: AppType.number.copyWith(fontSize: first ? 40 : 28)),
+        ),
+        const SizedBox(width: Tokens.s1),
         Expanded(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(0, Tokens.s3 + 2, Tokens.s4, Tokens.s3),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(step.text.of(lang), style: const TextStyle(fontSize: 17, height: 1.35, color: Tokens.ink)),
-              const SizedBox(height: Tokens.s1 + 2),
-              Text(
-                '${step.source}${step.reviewed ? '' : ' · ${l.pendingReview}'}',
-                style: const TextStyle(fontSize: 12.5, height: 1.3, color: Tokens.inkMuted),
-              ),
-            ]),
-          ),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(step.text.of(lang),
+                style: first ? AppType.lead.copyWith(fontSize: 19, fontWeight: FontWeight.w700) : AppType.body.copyWith(fontSize: 17)),
+            const SizedBox(height: Tokens.s1),
+            Text('${step.source}${step.reviewed ? '' : ' · ${l.pendingReview}'}',
+                style: AppType.small.copyWith(fontSize: 13)),
+          ]),
         ),
       ]),
     );
   }
 }
 
-/// A finding as its own card. "Suspected" is a label, not a button.
-class _FindingCard extends StatelessWidget {
-  const _FindingCard({required this.finding, required this.lang});
+/// A finding. "Suspected" is a label in front of the name, not a button.
+class _FindingRow extends StatelessWidget {
+  const _FindingRow({required this.finding, required this.lang});
   final Finding finding;
   final String lang;
 
@@ -297,43 +363,102 @@ class _FindingCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final f = finding;
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(Tokens.s4 - 2),
-        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: Tokens.s2),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        if (f.suspected)
           Container(
-            width: 36,
-            height: 36,
+            margin: const EdgeInsets.only(bottom: Tokens.s1),
+            padding: const EdgeInsets.symmetric(horizontal: Tokens.s2, vertical: 2),
             decoration: BoxDecoration(
-              color: f.suspected ? const Color(0xFFFFF4D6) : Tokens.brandSoft,
-              shape: BoxShape.circle,
+              color: Tokens.cautionSoft,
+              borderRadius: BorderRadius.circular(Tokens.radiusSmall),
             ),
-            child: Icon(f.suspected ? Icons.help_outline : Icons.circle_outlined,
-                size: 20, color: f.suspected ? Tokens.caution : Tokens.brand),
+            child: Text(l.suspected, style: AppType.print.copyWith(fontSize: 14, color: Tokens.caution)),
           ),
-          const SizedBox(width: Tokens.s3),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              if (f.suspected) ...[
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: Tokens.s2, vertical: 2),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(6),
-                    border: Border.all(color: Tokens.caution.withValues(alpha: 0.6)),
-                  ),
-                  child: Text(l.suspected,
-                      style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: Tokens.caution)),
-                ),
-                const SizedBox(height: Tokens.s1 + 2),
-              ],
-              Text(f.title.of(lang), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700, height: 1.3)),
-              if (f.detail != null) ...[
-                const SizedBox(height: 2),
-                Text(f.detail!.of(lang), style: const TextStyle(fontSize: 15, color: Tokens.inkMuted)),
-              ],
-            ]),
-          ),
+        Text(f.title.of(lang), style: AppType.lead),
+        if (f.detail != null) Text(f.detail!.of(lang), style: AppType.body.copyWith(color: Tokens.inkMuted)),
+      ]),
+    );
+  }
+}
+
+/// Red and amber: send to an expert. Grey: retake the photo. Green: done.
+/// Sending is offered on every level (hazard H-07).
+class _Actions extends ConsumerWidget {
+  const _Actions({required this.c, required this.fresh});
+  final EcgCase c;
+  final bool fresh;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = AppLocalizations.of(context);
+    void done() => context.go('/home');
+
+    // Already sent or queued: say so instead of offering to send again.
+    if (c.sync != SyncState.localOnly) {
+      final sent = c.sync == SyncState.synced;
+      return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          Icon(sent ? Icons.cloud_done_outlined : Icons.schedule_send_outlined, color: Tokens.ink),
+          const SizedBox(width: Tokens.s2),
+          Expanded(child: Text(sent ? l.syncSynced : l.syncPending, style: AppType.strong)),
         ]),
+        const SizedBox(height: Tokens.s2),
+        FilledButton(onPressed: done, child: Text(l.done)),
+      ]);
+    }
+
+    final send = (icon: const Icon(Icons.send_outlined), label: Text(l.sendToExpert), onPressed: () => _forward(context, ref, l));
+    final outlined = OutlinedButton.icon(icon: send.icon, label: send.label, onPressed: send.onPressed);
+    return switch (c.urgency) {
+      Urgency.red || Urgency.amber =>
+        FilledButton.icon(icon: send.icon, label: send.label, onPressed: send.onPressed),
+      Urgency.green => ActionPair(secondary: outlined, primary: FilledButton(onPressed: done, child: Text(l.done))),
+      Urgency.grey => ActionPair(
+          secondary: outlined,
+          primary: FilledButton.icon(
+            icon: const Icon(Icons.photo_camera_outlined),
+            label: Text(l.retake),
+            onPressed: () {
+              final draft = ref.read(draftProvider.notifier);
+              // Straight after the analysis it is the same patient; from History it may not be.
+              fresh ? draft.retake() : draft.reset();
+              context.go('/home');
+              context.push('/new/camera');
+            },
+          ),
+        ),
+    };
+  }
+
+  void _forward(BuildContext context, WidgetRef ref, AppLocalizations l) {
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (ctx) => SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(Tokens.s4, 0, Tokens.s4, Tokens.s4),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text(l.sendToExpert, style: AppType.title),
+            const SizedBox(height: Tokens.s2),
+            Text(l.forwardConsent, style: AppType.body),
+            const SizedBox(height: Tokens.s5),
+            FilledButton.icon(
+              icon: const Icon(Icons.send_outlined),
+              onPressed: () {
+                final online = ref.read(settingsProvider).online;
+                ref.read(casesProvider.notifier).forward(c.id, online: online);
+                Navigator.pop(ctx);
+                _snack(context, online ? l.forwardSent : l.forwardQueued);
+              },
+              label: Text(l.send),
+            ),
+            const SizedBox(height: Tokens.s2),
+            OutlinedButton(onPressed: () => Navigator.pop(ctx), child: Text(l.cancel)),
+          ]),
+        ),
       ),
     );
   }
