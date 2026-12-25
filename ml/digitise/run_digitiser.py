@@ -3,7 +3,7 @@
 The third-party code and weights live outside git (see README.md for setup). This wrapper:
 - runs from the digitiser repo folder (its pipeline uses relative temp paths),
 - patches one incompatibility with torchvision >= 0.20 (rotation angle must be a Python float)
-  without editing the third-party code,
+  without editing the third-party code, and removes stray mask pixels (clean_mask.py),
 - writes one WFDB record (500 Hz, 12 leads, 10 s) per input PNG into the output folder.
 
 Env vars:
@@ -77,6 +77,13 @@ def main(argv: list[str] | None = None) -> int:
 
     _rotate = d.rotate
     d.rotate = lambda img, angle, *args, **kw: _rotate(img, float(angle), *args, **kw)
+
+    sys.path.insert(0, str(REPO_ROOT / "ml"))
+    import torch  # noqa: PLC0415
+    from digitise.clean_mask import drop_stray_pixels  # noqa: PLC0415
+
+    _cut = d.cut_binary
+    d.cut_binary = lambda mask, img: _cut(torch.from_numpy(drop_stray_pixels(mask[0].numpy()))[None], img)
 
     args = d.get_parser().parse_args(
         ["-d", str(in_dir), "-o", str(out_dir), "-m", model, "-f"] + (["--show_image"] if a.show_image else [])
