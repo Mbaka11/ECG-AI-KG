@@ -210,7 +210,9 @@ MVP scope decision, the cardiologist review, the hosting decision (open, ADR 000
   locally, inference only; synthetic ECG-Image-Kit pages from PTB-XL give SNR median 12.5 dB.
   First end-to-end check on 12 LITFL web images found 2 under-triage errors, so a plausibility
   gate is needed before field use ([`ml/digitise/README.md`](../ml/digitise/README.md)).
-  Next: phone photos of printed PTB-XL pages.*
+  Progress 2026-12-24: 149 phone photos of the printed pages; with automatic cropping 79 % of
+  leads are read and the urgency matches the true signal in 93 % of photos; folded pages fail.
+  Next: disease classifier on PTB-XL (3.2).*
 - 3.4 End-to-end evaluation: photo → digitiser → classifier, robustness tests (lighting,
   angle, folds, resolution), image-quality check that asks for a retake.
 - 3.5 Measurements: heart rate, intervals (PR, QRS, QTc) and their error.

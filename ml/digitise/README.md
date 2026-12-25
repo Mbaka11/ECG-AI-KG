@@ -13,6 +13,9 @@ cardiologist review.
 | `image_to_rules.py` | End to end: images → `run_digitiser.py` (in its own venv) → lead II → `ecg_rules.assess`. `--truth-dir` also runs the rules on the true signal. |
 | `imagekit_page.py` | Renders WFDB records as ECG-Image-Kit pages (the style the weights were trained on) for synthetic tests with ground truth. |
 | `render_page.py` | A plain matplotlib page renderer. Kept as a **negative result**: the pretrained model mis-segments it badly (see below). |
+| `crop_page.py`, `crop_photos.py` | Find the ECG grid in a phone photo, remove background and perspective; prepare a folder of print-pack photos. |
+| `fast_digitise.py`, `run_variants.py` | Same digitiser with the network kept in memory (about 2-5 s per cropped photo), on several versions of the same photos. |
+| `score_variants.py` | Signal quality and urgency agreement per photo; read by `notebooks/04_phone_photos.ipynb`. |
 | `metrics.py`, `eval_synthetic.py` | SNR (dB) and Pearson r per lead, with column placement and a ±50-sample lag search ("project definition", close to but not the official PhysioNet scorer). Tests: `tests/test_digitise_metrics.py`. |
 
 Nothing third-party is committed: the digitiser code, its weights, PTB-XL records, LITFL images and
@@ -113,6 +116,34 @@ upscaling to 2200 px wide (now the default) fixed that.
    present GREEN as "no ischaemia" (spec v2 wording rules: never "normal").
 4. **Image size matters.** The pretrained weights expect ~200 dpi pages. The app's capture guide
    must ask for the full page filling the frame; phone photos are larger than these web images, but
-   perspective, shadows and curl are untested here.
-5. Next: run the same chain on phone photos of printed PTB-XL pages (ground truth known), and on
+   perspective, shadows and curl were untested in this run (see section C for real photos).
+5. Done in section C: phone photos of printed PTB-XL pages (ground truth known). Next: run it on
    the author's machine format once A1 in `docs/OPEN_QUESTIONS.md` is answered.
+
+### C. Real phone photos of the print pack (2026-12-24)
+
+149 iPhone photos of the 54 printed pages on a dark cloth: close, far, rotated, mixed light, flash, folded.
+"Leads read" = share of the 12 leads with r >= 0.9 against the true signal (a missing lead fails).
+"Same urgency" = rhythm rules on the photo agree with the same rules on the true signal; this is
+**not** diagnostic accuracy.
+
+| Input | n | Leads read | SNR median | Same urgency | Refused (grey) | Under-triaged |
+|---|---|---|---|---|---|---|
+| Original page image (ceiling) | 54 | 93 % | 15.9 dB | 93 % | 4 % | 0 |
+| Raw photo | 149 | 4 % | -7.8 dB | 9 % | 88 % | 0 |
+| **Automatic crop** | 149 | **79 %** | **12.5 dB** | **93 %** | 2 % | 2 |
+| Aligned on the original (yardstick) | 149 | 77 % | 12.4 dB | 94 % | 2 % | 3 |
+
+On the same 50 photos: colour 79 % of leads read, grey 77 %, shadows removed 78 %, black and white **53 %**.
+By condition (crop): close 85 %, rotated 84 %, far 81 %, flash 78 %, mixed light 71 %, **folded 17 %** (6 photos).
+
+Decisions: always crop, keep colour, do not binarise. Fine-tuning is not the first need for flat pages;
+folded paper is the weak spot. Limits: one phone, one session, pages in the style the network was trained
+on, upright turn taken from our QR code, no dim-light series.
+
+```bash
+cd ml   # PY = ../data/third_party/venv-digitiser/Scripts/python.exe
+$PY -m digitise.crop_photos ../data/photos_inbox ../data/photo_pack ../data/photo_work
+$PY -m digitise.run_variants ../data/photo_work pages crop raw ref gray:3 bw:3 flat:3
+.venv/Scripts/python.exe -m digitise.score_variants ../data/photo_work ../data/photo_work/index.csv ../data/photo_pack
+```
