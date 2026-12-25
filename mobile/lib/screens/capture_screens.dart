@@ -8,15 +8,19 @@ import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../capture/demo_photo.dart';
-import '../capture/page_detector.dart';
+import '../capture/demo_page.dart';
 import '../capture/page_quad.dart';
 import '../capture/photo_view.dart';
 import '../data/demo_cases.dart';
 import '../l10n/app_localizations.dart';
 import '../models/ecg_case.dart';
+import '../server/analysis_answer.dart';
+import '../state/analysis_state.dart';
 import '../state/app_state.dart';
 import '../theme/tokens.dart';
+import '../widgets/analysis_widgets.dart';
 import '../widgets/common.dart';
+import '../widgets/ecg_trace.dart';
 
 /// The photo of the current draft: the user's own, or the drawn demo sheet.
 final photoProvider = FutureProvider.autoDispose<ui.Image>((ref) async {
@@ -26,19 +30,13 @@ final photoProvider = FutureProvider.autoDispose<ui.Image>((ref) async {
   // Decoded below full size to stay within the memory of low-end phones.
   final codec = await ui.instantiateImageCodec(bytes, targetWidth: 2000, allowUpscaling: false);
   return (await codec.getNextFrame()).image;
-});
+}, retry: (_, _) => null); // a file that cannot be decoded stays so
 
-final detectionProvider = FutureProvider.autoDispose<PageDetection>((ref) async {
-  final photo = await ref.watch(photoProvider.future);
-  final own = ref.watch(draftProvider.select((d) => d.photo)) != null;
-  final scenario = ref.watch(draftProvider.select((d) => d.scenario));
-  return ref.watch(pageDetectorProvider).detect(photo, demo: own ? null : scenario);
-});
-
-/// System camera or gallery, then the crop step.
+/// System camera or gallery, then the crop step. The file is kept as it is: the quality check
+/// needs the full picture, and the corners count in its pixels.
 Future<void> pickPhoto(BuildContext context, WidgetRef ref, ImageSource source) async {
   final draft = ref.read(draftProvider.notifier);
-  final file = await ImagePicker().pickImage(source: source, maxWidth: 3000);
+  final file = await ImagePicker().pickImage(source: source);
   if (file == null) return;
   draft.setPhoto(await file.readAsBytes());
   if (context.mounted) context.push('/new/crop');
@@ -184,7 +182,8 @@ class CornerMarksPainter extends CustomPainter {
   bool shouldRepaint(covariant CornerMarksPainter old) => old.color != color;
 }
 
-/// Step 1: simulated camera (the prototype has no live camera), or the phone camera / gallery.
+/// Step 1: the phone camera or the gallery. The picture in the frame is a drawn example, not a
+/// live view; it is also the demo sheet, which has its own button.
 class CameraScreen extends ConsumerWidget {
   const CameraScreen({super.key});
 
@@ -233,8 +232,7 @@ class CameraScreen extends ConsumerWidget {
         customBorder: const CircleBorder(),
         onTap: () {
           HapticFeedback.mediumImpact();
-          ref.read(draftProvider.notifier).setPhoto(null);
-          context.push('/new/crop');
+          pickPhoto(context, ref, ImageSource.camera);
         },
         child: Container(
           width: 84,
@@ -247,8 +245,13 @@ class CameraScreen extends ConsumerWidget {
     );
     final gallery = _CameraAction(
         icon: Icons.photo_library_outlined, label: l.gallery, onTap: () => pickPhoto(context, ref, ImageSource.gallery));
-    final phone = _CameraAction(
-        icon: Icons.photo_camera_outlined, label: l.usePhoneCamera, onTap: () => pickPhoto(context, ref, ImageSource.camera));
+    final demo = _CameraAction(
+        icon: Icons.science_outlined,
+        label: l.useDemo,
+        onTap: () {
+          ref.read(draftProvider.notifier).startDemo();
+          context.push('/new/crop');
+        });
 
     return Scaffold(
       backgroundColor: Tokens.night,
@@ -276,7 +279,7 @@ class CameraScreen extends ConsumerWidget {
                     width: 200,
                     child: Center(
                       child: SingleChildScrollView(
-                        child: Column(children: [const SamplePicker(dark: true), phone, shutter, gallery]),
+                        child: Column(children: [const SamplePicker(dark: true), demo, shutter, gallery]),
                       ),
                     ),
                   ),
@@ -296,7 +299,7 @@ class CameraScreen extends ConsumerWidget {
                   child: Row(children: [
                     Expanded(child: gallery),
                     shutter,
-                    Expanded(child: phone),
+                    Expanded(child: demo),
                   ]),
                 ),
               ]);
@@ -391,11 +394,19 @@ class CropScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l = AppLocalizations.of(context);
     final photo = ref.watch(photoProvider);
-    final found = ref.watch(detectionProvider).value;
-    final quad = ref.watch(draftProvider).quad ?? found?.quad;
+    final draft = ref.watch(draftProvider);
+    final n = ref.read(draftProvider.notifier);
+    final a = ref.watch(analysisProvider);
+    // The server is still looking for the corners: show the photo, but no corners yet.
+    final waiting = !draft.demo && a.running && !a.searched && a.moved == null;
+    final suggested = draft.demo ? DemoPage.of(draft.scenario).quad : a.found;
     final image = photo.value;
-    final usable = quad?.isUsable ?? false;
-    final small = AppType.small.copyWith(color: Tokens.nightMuted);
+    final quad = draft.quad ?? suggested ?? PageQuad.inset(0.1);
+    final usable = quad.isUsable;
+    final failure = waiting ? null : a.failure;
+    // Without an answer the only ways on are another try, or corners placed by hand.
+    final canGoOn = !waiting && usable && image != null && (failure == null || draft.quad != null && canRetry(failure));
+    final light = AppType.body.copyWith(color: Colors.white);
 
     return Scaffold(
       backgroundColor: Tokens.night,
@@ -405,6 +416,7 @@ class CropScreen extends ConsumerWidget {
           step: 2,
           dark: true,
         ),
+        if (draft.demo) const DemoBanner(),
         Expanded(
           child: photo.hasError
               ? Padding(
@@ -412,7 +424,7 @@ class CropScreen extends ConsumerWidget {
                   child: Align(
                       alignment: Alignment.topCenter, child: NoticeBox.caution(text: l.photoUnreadable, strong: true)),
                 )
-              : image == null || quad == null
+              : image == null
                   ? const SizedBox.shrink()
                   : ListView(padding: EdgeInsets.zero, children: [
                       Center(
@@ -420,11 +432,9 @@ class CropScreen extends ConsumerWidget {
                           constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.6),
                           child: AspectRatio(
                             aspectRatio: image.width / image.height,
-                            child: _CornerEditor(
-                              image: image,
-                              quad: quad,
-                              onChanged: ref.read(draftProvider.notifier).setQuad,
-                            ),
+                            child: waiting
+                                ? CustomPaint(painter: PhotoPainter(image))
+                                : _CornerEditor(image: image, quad: quad, onChanged: n.setQuad),
                           ),
                         ),
                       ),
@@ -432,45 +442,61 @@ class CropScreen extends ConsumerWidget {
                         padding: EdgeInsets.fromLTRB(
                             Tokens.gutter(context), Tokens.s3, Tokens.gutter(context), Tokens.s4),
                         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                          Text(l.cropHelp, style: AppType.body.copyWith(color: Colors.white)),
-                          if (found?.isStub ?? false) ...[
+                          if (waiting)
+                            const WaitingNotice(dark: true)
+                          else ...[
+                            if (failure != null) ...[
+                              FailureNotice(failure),
+                              if (canRetry(failure)) ...[
+                                const SizedBox(height: Tokens.s2),
+                                FilledButton.icon(
+                                  style: FilledButton.styleFrom(backgroundColor: Colors.white, foregroundColor: Tokens.ink),
+                                  onPressed: ref.read(analysisProvider.notifier).retry,
+                                  icon: const Icon(Icons.refresh),
+                                  label: Text(l.tryAgain),
+                                ),
+                              ],
+                              const SizedBox(height: Tokens.s3),
+                            ] else if (!draft.demo) ...[
+                              suggested == null
+                                  ? NoticeBox.caution(text: l.cornersNotFound)
+                                  : Text(l.cornersFound, style: AppType.strong.copyWith(color: Colors.white)),
+                              const SizedBox(height: Tokens.s2),
+                            ],
+                            Text(l.cropHelp, style: light),
+                            if (draft.demo) ...[
+                              const SizedBox(height: Tokens.s2),
+                              Text(l.cropStub, style: AppType.small.copyWith(color: Tokens.nightMuted)),
+                            ],
                             const SizedBox(height: Tokens.s2),
-                            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                              const Icon(Icons.science_outlined, size: 20, color: Tokens.nightMuted),
-                              const SizedBox(width: Tokens.s2),
-                              Expanded(child: Text(l.cropStub, style: small)),
-                            ]),
-                          ],
-                          const SizedBox(height: Tokens.s2),
-                          Row(children: [
-                            Expanded(
-                                child: Text(l.cropPreview, style: AppType.strong.copyWith(color: Colors.white))),
-                            Expanded(
-                              child: Align(
-                                alignment: Alignment.centerRight,
-                                child: TextButton.icon(
-                                  style: TextButton.styleFrom(foregroundColor: Colors.white),
-                                  onPressed: found == null
-                                      ? null
-                                      : () => ref.read(draftProvider.notifier).setQuad(found.quad),
-                                  icon: const Icon(Icons.restart_alt),
-                                  label: Text(l.cropReset),
+                            Row(children: [
+                              Expanded(
+                                  child: Text(l.cropPreview, style: AppType.strong.copyWith(color: Colors.white))),
+                              Expanded(
+                                child: Align(
+                                  alignment: Alignment.centerRight,
+                                  child: TextButton.icon(
+                                    style: TextButton.styleFrom(foregroundColor: Colors.white),
+                                    onPressed: () => n.setQuad(null),
+                                    icon: const Icon(Icons.restart_alt),
+                                    label: Text(l.cropReset),
+                                  ),
                                 ),
                               ),
-                            ),
-                          ]),
-                          const SizedBox(height: Tokens.s1),
-                          if (usable)
-                            Center(
-                              child: ConstrainedBox(
-                                constraints: const BoxConstraints(maxHeight: 280),
-                                child: FlatPage(image: image, quad: quad, semanticLabel: l.cropPreview),
-                              ),
-                            )
-                          else
-                            NoticeBox.caution(text: l.cropInvalid),
-                          const SizedBox(height: Tokens.s3),
-                          Text(l.foldAsk, style: AppType.body.copyWith(color: Colors.white)),
+                            ]),
+                            const SizedBox(height: Tokens.s1),
+                            if (usable)
+                              Center(
+                                child: ConstrainedBox(
+                                  constraints: const BoxConstraints(maxHeight: 280),
+                                  child: FlatPage(image: image, quad: quad, semanticLabel: l.cropPreview),
+                                ),
+                              )
+                            else
+                              NoticeBox.caution(text: l.cropInvalid),
+                            const SizedBox(height: Tokens.s3),
+                            Text(l.foldAsk, style: light),
+                          ],
                         ]),
                       ),
                     ]),
@@ -496,9 +522,10 @@ class CropScreen extends ConsumerWidget {
               disabledBackgroundColor: Tokens.nightRaised,
               disabledForegroundColor: Tokens.nightMuted,
             ),
-            onPressed: usable && image != null
+            onPressed: canGoOn
                 ? () {
-                    ref.read(draftProvider.notifier).setQuad(quad!);
+                    // Only corners that the user moved go back to the server.
+                    if (!draft.demo) ref.read(analysisProvider.notifier).confirm(draft.quad);
                     context.push('/new/check');
                   }
                 : null,
@@ -704,14 +731,129 @@ class _QuadPainter extends CustomPainter {
 
 /// Step 3: can the page be read? The verdict first, then the flattened page to compare with
 /// what the app read, then the detected values.
-class QualityCheckScreen extends ConsumerStatefulWidget {
+class QualityCheckScreen extends ConsumerWidget {
   const QualityCheckScreen({super.key});
 
   @override
-  ConsumerState<QualityCheckScreen> createState() => _QualityCheckScreenState();
+  Widget build(BuildContext context, WidgetRef ref) =>
+      ref.watch(draftProvider.select((d) => d.demo)) ? const _DemoCheck() : const _RealCheck();
 }
 
-class _QualityCheckScreenState extends ConsumerState<QualityCheckScreen> {
+/// The photo of the user, with the verdict of the server.
+class _RealCheck extends ConsumerWidget {
+  const _RealCheck();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = AppLocalizations.of(context);
+    final image = ref.watch(photoProvider).value;
+    final a = ref.watch(analysisProvider);
+    final r = a.answer;
+    final lead = r?.leads['II'];
+    final good = r?.verdict == PhotoVerdict.good;
+    final crashed = r?.failedSteps.isNotEmpty ?? false;
+    // A finding in a poor photo is seen before the photo is replaced.
+    final alarm = r != null && r.isAlarm && !good;
+    final again = crashed || (a.failure != null && canRetry(a.failure!));
+    final side = EdgeInsets.symmetric(horizontal: Tokens.gutter(context));
+
+    Widget button(bool main, IconData? icon, String label, VoidCallback? onPressed) => switch ((main, icon)) {
+          (true, null) => FilledButton(onPressed: onPressed, child: Text(label)),
+          (false, null) => OutlinedButton(onPressed: onPressed, child: Text(label)),
+          (true, final i) => FilledButton.icon(onPressed: onPressed, icon: Icon(i), label: Text(label)),
+          (false, final i) => OutlinedButton.icon(onPressed: onPressed, icon: Icon(i), label: Text(label)),
+        };
+    Widget next(bool main) => button(main, null, l.usePhoto, r == null ? null : () => context.push('/new/patient'));
+    Widget retake(bool main) => button(main, Icons.replay, l.retake, () => retakePhoto(context, ref));
+    Widget retry(bool main) => button(main, Icons.refresh, l.tryAgain, ref.read(analysisProvider.notifier).retry);
+    final Widget actions;
+    if (alarm) {
+      actions = ActionPair(secondary: crashed ? retry(false) : retake(false), primary: next(true));
+    } else if (again) {
+      actions = ActionPair(secondary: r == null ? retake(false) : next(false), primary: retry(true));
+    } else if (good || a.running) {
+      actions = ActionPair(secondary: retake(false), primary: next(true));
+    } else {
+      actions = ActionPair(secondary: next(false), primary: retake(true));
+    }
+
+    return Scaffold(
+      body: Column(children: [
+        FlowHeader(title: l.checkTitle, step: 3),
+        Expanded(
+          child: ListView(padding: const EdgeInsets.only(top: Tokens.s2, bottom: Tokens.s4), children: [
+            Padding(
+              padding: side,
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                if (a.running) const WaitingNotice(),
+                if (a.failure != null) FailureNotice(a.failure!),
+                if (r != null) ...[
+                  if (r.isReplay) ...[
+                    NoticeBox.caution(text: l.testModeNote, icon: Icons.science_outlined),
+                    const SizedBox(height: Tokens.s2),
+                  ],
+                  if (alarm) ...[
+                    NoticeBox.caution(text: l.alarmInPoorPhoto, icon: Icons.priority_high, strong: true),
+                    const SizedBox(height: Tokens.s2),
+                  ],
+                  if (crashed) ...[
+                    NoticeBox.caution(text: l.failStep, icon: Icons.cloud_off_outlined, strong: true),
+                    const SizedBox(height: Tokens.s2),
+                  ],
+                  if (!crashed || r.photoReasons.isNotEmpty)
+                    _QualityVerdict(
+                      good: good,
+                      text: good ? l.qualityGood : l.qualityPoor,
+                      reasons: photoAdvice(l, r),
+                    ),
+                ],
+                const SizedBox(height: Tokens.s4),
+              ]),
+            ),
+            if (image != null && a.quad != null)
+              Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxHeight: 420),
+                  child: FlatPage(image: image, quad: a.quad!, semanticLabel: l.cropPreview),
+                ),
+              ),
+            if (r != null)
+              Padding(
+                padding: side,
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  const SizedBox(height: Tokens.s4),
+                  Text(l.ecgTrace, style: AppType.strong),
+                  Text(lead == null ? l.noTrace : l.realTrace, style: AppType.small),
+                  const SizedBox(height: Tokens.s2),
+                ]),
+              ),
+            if (lead != null) TraceViewer(key: ValueKey(r!.id), strip: EcgStrip(lead, r.fs), highlights: const []),
+            if (r != null)
+              Padding(
+                padding: side,
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  SectionTitle(l.technical, top: Tokens.s5),
+                  AnalysisValues(r),
+                ]),
+              ),
+          ]),
+        ),
+      ]),
+      bottomNavigationBar: BottomActions(
+        child: actions,
+      ),
+    );
+  }
+}
+
+class _DemoCheck extends ConsumerStatefulWidget {
+  const _DemoCheck();
+
+  @override
+  ConsumerState<_DemoCheck> createState() => _DemoCheckState();
+}
+
+class _DemoCheckState extends ConsumerState<_DemoCheck> {
   bool _reading = true;
 
   @override
@@ -719,10 +861,9 @@ class _QualityCheckScreenState extends ConsumerState<QualityCheckScreen> {
     final l = AppLocalizations.of(context);
     final draft = ref.watch(draftProvider);
     final image = ref.watch(photoProvider).value;
-    final found = ref.watch(detectionProvider).value;
-    final quad = draft.quad ?? found?.quad;
-    final own = draft.photo != null;
-    final t = demoCase(draft.scenario).tech;
+    final page = DemoPage.of(draft.scenario);
+    final quad = draft.quad ?? page.quad;
+    final t = demoCase(draft.scenario).tech!;
     final good = t.quality >= 0.6;
     final g = Tokens.gutter(context);
 
@@ -738,6 +879,7 @@ class _QualityCheckScreenState extends ConsumerState<QualityCheckScreen> {
     return Scaffold(
       body: Column(children: [
         FlowHeader(title: l.checkTitle, step: 3),
+        const DemoBanner(),
         Expanded(
           child: ListView(
             padding: const EdgeInsets.only(top: Tokens.s2, bottom: Tokens.s4),
@@ -745,36 +887,29 @@ class _QualityCheckScreenState extends ConsumerState<QualityCheckScreen> {
               Padding(
                 padding: EdgeInsets.symmetric(horizontal: g),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  if (own) ...[
-                    NoticeBox.caution(text: l.photoDemoNote, icon: Icons.science_outlined),
-                    const SizedBox(height: Tokens.s2),
-                    const Align(alignment: Alignment.centerLeft, child: SamplePicker()),
-                    const SizedBox(height: Tokens.s3),
-                  ],
                   _QualityVerdict(
                     good: good,
                     text: good ? l.qualityGood : l.qualityPoor,
-                    reason: !good && (found?.foldSuspected ?? false) ? l.qualityFold : null,
+                    reasons: [if (!good && page.folded) l.qualityFold],
                   ),
                   const SizedBox(height: Tokens.s4),
                 ]),
               ),
-              if (image != null && quad != null)
+              if (image != null)
                 Center(
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxHeight: 420),
                     child: FlatPage(
                       image: image,
                       quad: quad,
-                      readingOf: !own && _reading ? draft.scenario : null,
-                      semanticLabel: _reading && !own ? l.overlayLegend : l.cropPreview,
+                      readingOf: _reading ? draft.scenario : null,
+                      semanticLabel: _reading ? l.overlayLegend : l.cropPreview,
                     ),
                   ),
                 ),
               Padding(
                 padding: EdgeInsets.symmetric(horizontal: g),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  if (!own) ...[
                     const SizedBox(height: Tokens.s3),
                     OptionBar<bool>(
                       options: [(false, l.viewPaper), (true, l.viewReading)],
@@ -787,7 +922,6 @@ class _QualityCheckScreenState extends ConsumerState<QualityCheckScreen> {
                       const SizedBox(width: Tokens.s2),
                       Expanded(child: Text(l.overlayLegend, style: AppType.small)),
                     ]),
-                  ],
                   SectionTitle(l.technical, top: Tokens.s5),
                   ValueRow(l.paperSpeed, t.speedMmS != null ? '${t.speedMmS} mm/s' : l.notFound, warn: t.speedMmS == null),
                   const Divider(),
@@ -820,10 +954,10 @@ class _QualityCheckScreenState extends ConsumerState<QualityCheckScreen> {
 /// The photo-quality decision. It never uses an urgency colour: a readable photo is not a
 /// green result (hazards H-05, H-06).
 class _QualityVerdict extends StatelessWidget {
-  const _QualityVerdict({required this.good, required this.text, this.reason});
+  const _QualityVerdict({required this.good, required this.text, this.reasons = const []});
   final bool good;
   final String text;
-  final String? reason;
+  final List<String> reasons;
 
   @override
   Widget build(BuildContext context) {
@@ -841,10 +975,7 @@ class _QualityVerdict extends StatelessWidget {
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(text, style: AppType.heading),
-            if (reason != null) ...[
-              const SizedBox(height: Tokens.s1),
-              Text(reason!, style: AppType.body),
-            ],
+            PhotoAdvice(reasons),
           ]),
         ),
       ]),

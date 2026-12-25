@@ -1,7 +1,8 @@
 import '../models/ecg_case.dart';
 import '../widgets/ecg_trace.dart';
 
-/// Demo scenarios for the UI prototype. No model runs; results are canned.
+/// Demo scenarios. No model runs; results are canned. The action steps are the only sourced
+/// clinical texts of the app: real results reuse them (real_case.dart).
 ///
 /// Clinical texts: short paraphrases of the KR MoH protocols summarised in
 /// docs/research/10-kr-protocols.md. No drug doses are shown (hazard H-07).
@@ -25,7 +26,7 @@ EcgCase demoCase(Scenario s, {DateTime? at, String? id}) {
         createdAt: when,
         scenario: s,
         urgency: Urgency.red,
-        rhythm: DemoRhythm.stElevation,
+        strip: EcgStrip.demo(DemoRhythm.stElevation),
         heartRate: 74,
         highlights: const [(2.1, 2.7), (4.6, 5.2), (7.2, 7.8)],
         headline: const LocalText(
@@ -69,7 +70,7 @@ EcgCase demoCase(Scenario s, {DateTime? at, String? id}) {
         createdAt: when,
         scenario: s,
         urgency: Urgency.amber,
-        rhythm: DemoRhythm.af,
+        strip: EcgStrip.demo(DemoRhythm.af),
         heartRate: 108,
         highlights: const [(0, 10)],
         headline: const LocalText('Suspected atrial fibrillation', 'Подозрение на фибрилляцию предсердий',
@@ -109,7 +110,7 @@ EcgCase demoCase(Scenario s, {DateTime? at, String? id}) {
         createdAt: when,
         scenario: s,
         urgency: Urgency.green,
-        rhythm: DemoRhythm.sinus,
+        strip: EcgStrip.demo(DemoRhythm.sinus),
         heartRate: 72,
         headline: const LocalText('No urgent pattern found', 'Неотложных изменений не найдено',
             'Шашылыш өзгөрүү табылган жок'),
@@ -138,7 +139,7 @@ EcgCase demoCase(Scenario s, {DateTime? at, String? id}) {
         createdAt: when,
         scenario: s,
         urgency: Urgency.grey,
-        rhythm: DemoRhythm.noisy,
+        strip: EcgStrip.demo(DemoRhythm.noisy),
         highlights: const [(3.2, 4.6)],
         headline: const LocalText('Cannot interpret this photo', 'Не удалось расшифровать фото',
             'Бул сүрөттү чечмелөөгө мүмкүн болгон жок'),

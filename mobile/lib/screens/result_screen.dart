@@ -6,12 +6,16 @@ import 'package:printing/printing.dart';
 
 import '../l10n/app_localizations.dart';
 import '../models/ecg_case.dart';
+import '../server/analysis_answer.dart';
 import '../services/pdf_report.dart';
+import '../state/analysis_state.dart';
 import '../state/app_state.dart';
 import '../theme/tokens.dart';
+import '../widgets/analysis_widgets.dart';
 import '../widgets/common.dart';
 import '../widgets/ecg_trace.dart';
 import '../widgets/urgency.dart';
+import 'capture_screens.dart' show retakePhoto;
 import 'patient_screen.dart' show symptomLabel;
 
 /// The result. Order: how urgent, what to do first, the other steps, then the evidence.
@@ -43,6 +47,8 @@ class ResultScreen extends ConsumerWidget {
     final side = EdgeInsets.symmetric(horizontal: g);
     final actions = _Actions(c: c, fresh: fresh);
     final short = isShort(context);
+    final a = c.answer;
+    final strip = c.strip;
 
     return Scaffold(
       body: SingleChildScrollView(
@@ -60,26 +66,27 @@ class ResultScreen extends ConsumerWidget {
           Padding(
             padding: side,
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              if (a != null) ..._aboutReading(l, a),
               for (final (i, step) in c.steps.indexed.skip(1)) ...[
                 if (i > 1) const Divider(),
                 _Step(n: i + 1, step: step, lang: lang),
               ],
-              SectionTitle(l.findings),
+              if (c.findings.isNotEmpty) SectionTitle(l.findings),
               for (final f in c.findings) _FindingRow(finding: f, lang: lang),
               const SizedBox(height: Tokens.s3),
               Row(children: [
                 Expanded(
                   child: Text.rich(TextSpan(style: AppType.small, children: [
                     TextSpan(text: l.ecgTrace, style: const TextStyle(color: Tokens.ink, fontWeight: FontWeight.w700)),
-                    TextSpan(text: '\n${l.demoTrace}'),
+                    TextSpan(text: '\n${strip == null ? l.noTrace : traceSource(l, strip)}'),
                   ])),
                 ),
-                TextButton.icon(
+                if (strip != null) TextButton.icon(
                   icon: const Icon(Icons.zoom_in),
                   label: Text(l.enlarge),
                   onPressed: () => Navigator.of(context, rootNavigator: true).push(MaterialPageRoute<void>(
                     fullscreenDialog: true,
-                    builder: (_) => TraceFullScreen(rhythm: c.rhythm, highlights: c.highlights),
+                    builder: (_) => TraceFullScreen(strip: strip, highlights: c.highlights),
                   )),
                 ),
               ]),
@@ -87,7 +94,7 @@ class ResultScreen extends ConsumerWidget {
             ]),
           ),
           // The paper runs edge to edge, like the strip on the table.
-          TraceViewer(key: ValueKey(c.id), rhythm: c.rhythm, highlights: c.highlights),
+          if (strip != null) TraceViewer(key: ValueKey(c.id), strip: strip, highlights: c.highlights),
           Padding(
             padding: side,
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -109,19 +116,12 @@ class ResultScreen extends ConsumerWidget {
                 ),
               for (final n in c.extraNotices) ...[
                 const SizedBox(height: Tokens.s3),
-                NoticeBox(text: _notice(l, n), icon: Icons.report_outlined, tone: Tokens.ink, strong: true),
+                NoticeBox(text: noticeText(l, n), icon: Icons.report_outlined, tone: Tokens.ink, strong: true),
               ],
               SectionTitle(l.technical),
-              ValueRow(l.paperSpeed, '${c.tech.speedMmS ?? '—'} mm/s', warn: c.tech.speedMmS == null),
-              const Divider(),
-              ValueRow(l.gain, '${c.tech.gainMmMv ?? '—'} mm/mV', warn: c.tech.gainMmMv == null),
-              const Divider(),
-              ValueRow(l.leadsFound, '${c.tech.leadsFound} · ${c.tech.layout}'),
-              const Divider(),
-              ValueRow(l.imageQuality, '${(c.tech.quality * 100).round()} / 100', warn: c.tech.quality < 0.6),
-              const Divider(),
+              if (a != null) AnalysisValues(a) else ..._demoValues(l, c.tech!),
               const SizedBox(height: Tokens.s3),
-              Text('${l.versions('0.1.0-demo', 'none (demo)', '2026-11-04')}\n${l.caseId}: ${c.id}',
+              Text('${versionsText(l, c)}\n${l.caseId}: ${c.id}',
                   style: AppType.small),
               const SizedBox(height: Tokens.s5),
               if (short) ...[actions, const SizedBox(height: Tokens.s5)],
@@ -133,13 +133,43 @@ class ResultScreen extends ConsumerWidget {
     );
   }
 
-  String _notice(AppLocalizations l, Notice n) => switch (n) {
-        Notice.rhythmOnly => l.noticeRhythmOnly,
-        Notice.afConfirm => l.noticeAf,
-        Notice.acsNotExcluded => l.noticeAcs,
-      };
+  /// What limits this result, before anything else on the page: a test server, a crash, patterns
+  /// that were not checked, a poor photo.
+  List<Widget> _aboutReading(AppLocalizations l, AnalysisAnswer a) {
+    final advice = photoAdvice(l, a);
+    return [
+      for (final (icon, text) in [
+        if (a.isReplay) (Icons.science_outlined, l.testModeNote),
+        if (a.failedSteps.isNotEmpty) (Icons.cloud_off_outlined, l.failStep),
+        if (a.patternsStatus == PatternsStatus.unavailable && a.urgency != Urgency.grey)
+          (Icons.report_outlined, l.patternsUnavailable),
+        if (advice.isNotEmpty && a.isAlarm) (Icons.broken_image_outlined, l.retakeToo),
+      ]) ...[
+        const SizedBox(height: Tokens.s3),
+        NoticeBox.caution(text: text, icon: icon, strong: true),
+      ],
+      if (advice.isNotEmpty) ...[
+        const SizedBox(height: Tokens.s2),
+        PhotoAdvice(advice),
+        const SizedBox(height: Tokens.s2),
+      ],
+    ];
+  }
 
-  Future<void> _exportPdf(BuildContext context, EcgCase c, AppLocalizations l, String lang) async {
+  List<Widget> _demoValues(AppLocalizations l, TechDetails t) => [
+        ValueRow(l.paperSpeed, '${t.speedMmS ?? '—'} mm/s', warn: t.speedMmS == null),
+        const Divider(),
+        ValueRow(l.gain, '${t.gainMmMv ?? '—'} mm/mV', warn: t.gainMmMv == null),
+        const Divider(),
+        ValueRow(l.leadsFound, '${t.leadsFound} · ${t.layout}'),
+        const Divider(),
+        ValueRow(l.imageQuality, '${(t.quality * 100).round()} / 100', warn: t.quality < 0.6),
+        const Divider(),
+      ];
+
+}
+
+Future<void> _exportPdf(BuildContext context, EcgCase c, AppLocalizations l, String lang) async {
     try {
       final bytes = await buildCasePdf(c, l, lang);
       await Printing.sharePdf(bytes: bytes, filename: 'ecg-ai-kg-${c.id}.pdf');
@@ -147,7 +177,6 @@ class ResultScreen extends ConsumerWidget {
     } catch (_) {
       if (context.mounted) _snack(context, l.pdfFailed);
     }
-  }
 }
 
 void _snack(BuildContext context, String msg) =>
@@ -241,6 +270,7 @@ class _Hero extends StatelessWidget {
                 ),
               ]),
             ),
+            if (c.isDemo) const Padding(padding: EdgeInsets.only(bottom: Tokens.s2), child: DemoBanner()),
             if (grey)
               CustomPaint(
                 foregroundPainter: DashedBorderPainter(color: s.border!, radius: Tokens.radius, width: 3),
@@ -410,24 +440,40 @@ class _Actions extends ConsumerWidget {
     }
 
     final send = (icon: const Icon(Icons.send_outlined), label: Text(l.sendToExpert), onPressed: () => _forward(context, ref, l));
+    final crashed = c.answer?.failedSteps.isNotEmpty ?? false;
+    final poor = c.answer != null && c.answer!.verdict != PhotoVerdict.good;
+    // Straight after the analysis it is the same patient and the photo is still there; from
+    // History neither is certain.
+    void retake() {
+      if (!fresh) ref.read(draftProvider.notifier).reset();
+      retakePhoto(context, ref);
+    }
+
+    final canRepeat = fresh && crashed && ref.read(draftProvider).photo != null;
+    void repeat() {
+      ref.read(analysisProvider.notifier).retry();
+      context.go('/home');
+      context.push('/new/check');
+    }
+
     final outlined = OutlinedButton.icon(icon: send.icon, label: send.label, onPressed: send.onPressed);
     return switch (c.urgency) {
-      Urgency.red || Urgency.amber =>
-        FilledButton.icon(icon: send.icon, label: send.label, onPressed: send.onPressed),
+      Urgency.red || Urgency.amber => poor
+          ? ActionPair(
+              secondary: canRepeat
+                  ? OutlinedButton.icon(icon: const Icon(Icons.refresh), label: Text(l.tryAgain), onPressed: repeat)
+                  : OutlinedButton.icon(
+                      icon: const Icon(Icons.photo_camera_outlined), label: Text(l.retake), onPressed: retake),
+              primary: FilledButton.icon(icon: send.icon, label: send.label, onPressed: send.onPressed),
+            )
+          : FilledButton.icon(icon: send.icon, label: send.label, onPressed: send.onPressed),
       Urgency.green => ActionPair(secondary: outlined, primary: FilledButton(onPressed: done, child: Text(l.done))),
       Urgency.grey => ActionPair(
           secondary: outlined,
-          primary: FilledButton.icon(
-            icon: const Icon(Icons.photo_camera_outlined),
-            label: Text(l.retake),
-            onPressed: () {
-              final draft = ref.read(draftProvider.notifier);
-              // Straight after the analysis it is the same patient; from History it may not be.
-              fresh ? draft.retake() : draft.reset();
-              context.go('/home');
-              context.push('/new/camera');
-            },
-          ),
+          primary: canRepeat
+              ? FilledButton.icon(icon: const Icon(Icons.refresh), label: Text(l.tryAgain), onPressed: repeat)
+              : FilledButton.icon(
+                  icon: const Icon(Icons.photo_camera_outlined), label: Text(l.retake), onPressed: retake),
         ),
     };
   }
@@ -443,9 +489,19 @@ class _Actions extends ConsumerWidget {
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Text(l.sendToExpert, style: AppType.title),
             const SizedBox(height: Tokens.s2),
-            Text(l.forwardConsent, style: AppType.body),
+            // Sending exists only as a demo. For a real result the app must not claim it.
+            Text(c.isDemo ? l.forwardConsent : l.sendNotBuilt, style: AppType.body),
             const SizedBox(height: Tokens.s5),
-            FilledButton.icon(
+            if (!c.isDemo)
+              FilledButton.icon(
+                icon: const Icon(Icons.picture_as_pdf_outlined),
+                onPressed: () {
+                  Navigator.pop(ctx);
+                  _exportPdf(context, c, l, langOf(ref));
+                },
+                label: Text(l.savePdf),
+              )
+            else FilledButton.icon(
               icon: const Icon(Icons.send_outlined),
               onPressed: () {
                 final online = ref.read(settingsProvider).online;

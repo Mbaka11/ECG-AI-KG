@@ -62,29 +62,6 @@ class SectionTitle extends StatelessWidget {
       );
 }
 
-/// Shows whether the phone is online; the app works the same offline.
-class ConnectivityChip extends ConsumerWidget {
-  const ConnectivityChip({super.key});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l = AppLocalizations.of(context);
-    final online = ref.watch(settingsProvider).online;
-    return Tooltip(
-      message: l.offlineHint,
-      child: TextButton.icon(
-        style: TextButton.styleFrom(
-          foregroundColor: Tokens.inkMuted,
-          textStyle: AppType.print.copyWith(fontSize: 15),
-        ),
-        onPressed: () => ref.read(settingsProvider.notifier).toggleOnline(),
-        icon: Icon(online ? Icons.cloud_done_outlined : Icons.cloud_off_outlined, size: 20),
-        label: Text(online ? l.online : l.offline),
-      ),
-    );
-  }
-}
-
 /// Fixed disclaimer (D2) shown on every result, optionally with the main action under it.
 class DisclaimerBar extends StatelessWidget {
   const DisclaimerBar({super.key, this.actions});

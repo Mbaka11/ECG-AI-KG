@@ -17,6 +17,13 @@ import 'theme/app_theme.dart';
 final routerProvider = Provider<GoRouter>((ref) {
   return GoRouter(
     initialLocation: Uri.base.queryParameters['start'] ?? '/welcome',
+    // After a page reload or an old link there is no photo any more. These steps would then have
+    // to invent one.
+    redirect: (_, s) =>
+        const {'/new/crop', '/new/check', '/new/patient', '/new/processing'}.contains(s.uri.path) &&
+                ref.read(draftProvider).isEmpty
+            ? '/new/camera'
+            : null,
     routes: [
       GoRoute(path: '/welcome', builder: (_, _) => const WelcomeScreen()),
       StatefulShellRoute.indexedStack(

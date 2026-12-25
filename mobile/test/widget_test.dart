@@ -1,5 +1,6 @@
 import 'package:ecg_ai_kg/app.dart';
 import 'package:ecg_ai_kg/data/demo_cases.dart';
+import 'package:ecg_ai_kg/data/real_case.dart';
 import 'package:ecg_ai_kg/models/ecg_case.dart';
 import 'dart:convert';
 import 'dart:io';
@@ -26,7 +27,7 @@ void main() {
   test('low-quality demo case is never green', () {
     final c = demoCase(Scenario.grey);
     expect(c.urgency, isNot(Urgency.green));
-    expect(c.tech.quality, lessThan(0.6));
+    expect(c.tech!.quality, lessThan(0.6));
   });
 
   test('every action step has a source and is pending review', () {
@@ -38,12 +39,12 @@ void main() {
     }
   });
 
-  test('demo clinical texts have Kyrgyz and never say "normal"', () {
+  test('clinical texts have Kyrgyz and never say "normal"', () {
     // The UI never says "normal" (Kyrgyz: нормалдуу, кадимки).
     final banned = RegExp(r'normal|норм|кадимки', caseSensitive: false);
-    for (final s in Scenario.values) {
-      final c = demoCase(s);
-      final texts = <LocalText>[
+    for (final s in [...Scenario.values, null]) {
+      final c = s == null ? null : demoCase(s);
+      final texts = c == null ? realCaseTexts : <LocalText>[
         c.headline,
         for (final f in c.findings) ...[f.title, if (f.detail != null) f.detail!],
         for (final st in c.steps) st.text,

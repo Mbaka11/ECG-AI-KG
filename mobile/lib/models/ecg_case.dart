@@ -1,3 +1,4 @@
+import '../server/analysis_answer.dart';
 import '../widgets/ecg_trace.dart';
 
 /// Text in several languages. Clinical content is data, not UI strings: it will
@@ -19,7 +20,7 @@ class LocalText {
 
 enum Urgency { red, amber, green, grey }
 
-/// Demo scenario a case was built from (prototype only; no model runs).
+/// Demo scenario a demo case was built from (no model runs).
 enum Scenario { red, amber, green, grey }
 
 enum SyncState { synced, pending, localOnly }
@@ -63,13 +64,14 @@ class EcgCase {
   const EcgCase({
     required this.id,
     required this.createdAt,
-    required this.scenario,
+    this.scenario,
+    this.answer,
     required this.urgency,
     required this.headline,
     required this.findings,
     required this.steps,
-    required this.tech,
-    required this.rhythm,
+    this.tech,
+    this.strip,
     this.heartRate,
     this.highlights = const [],
     this.age,
@@ -77,17 +79,26 @@ class EcgCase {
     this.symptoms = const {},
     this.sync = SyncState.pending,
     this.extraNotices = const [],
-  });
+  }) : assert((scenario == null) != (answer == null), 'a case is either a demo or a real analysis');
 
   final String id;
   final DateTime createdAt;
-  final Scenario scenario;
+
+  /// Set for a demo case, null for a real analysis.
+  final Scenario? scenario;
+
+  /// Set for a real analysis, null for a demo case.
+  final AnalysisAnswer? answer;
   final Urgency urgency;
   final LocalText headline;
   final List<Finding> findings;
   final List<ActionStep> steps;
-  final TechDetails tech;
-  final DemoRhythm rhythm;
+
+  /// Demo cases only; a real analysis has [answer].
+  final TechDetails? tech;
+
+  /// Lead II. Null when it could not be read.
+  final EcgStrip? strip;
   final int? heartRate;
   final List<(double, double)> highlights;
   final int? age;
@@ -97,6 +108,8 @@ class EcgCase {
 
   /// Mandatory notices (D5, D6, D7) shown on the result screen.
   final List<Notice> extraNotices;
+
+  bool get isDemo => scenario != null;
 
   /// Serious symptoms that must be shown above a non-red result (red already says "act now").
   Set<Symptom> get overridingSymptoms => urgency == Urgency.red
@@ -115,12 +128,13 @@ class EcgCase {
         id: id ?? this.id,
         createdAt: createdAt ?? this.createdAt,
         scenario: scenario,
+        answer: answer,
         urgency: urgency,
         headline: headline,
         findings: findings,
         steps: steps,
         tech: tech,
-        rhythm: rhythm,
+        strip: strip,
         heartRate: heartRate,
         highlights: highlights,
         age: age ?? this.age,

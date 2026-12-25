@@ -79,12 +79,25 @@ List<double> _synth(DemoRhythm rhythm, double seconds, int fs, int seed) {
   return out;
 }
 
+/// Samples of one lead in mV: read from a photo, or synthetic for a demo.
+class EcgStrip {
+  const EcgStrip(this.samples, this.fs, {this.isDemo = false});
+
+  factory EcgStrip.demo(DemoRhythm rhythm, {double seconds = 10}) =>
+      EcgStrip(synthEcg(rhythm, seconds: seconds), 250, isDemo: true);
+
+  final List<double> samples;
+  final int fs;
+  final bool isDemo;
+
+  double get seconds => samples.length / fs;
+}
+
 /// ECG paper with a trace drawn at 25 mm/s and 10 mm/mV.
 class EcgPaper extends StatelessWidget {
   const EcgPaper({
     super.key,
-    required this.rhythm,
-    this.seconds = 10,
+    required this.strip,
     this.pxPerMm = 4,
     this.heightMm = 30,
     this.highlights = const [],
@@ -93,8 +106,7 @@ class EcgPaper extends StatelessWidget {
     this.progress = 1,
   });
 
-  final DemoRhythm rhythm;
-  final double seconds;
+  final EcgStrip strip;
   final double pxPerMm;
   final double heightMm;
 
@@ -108,11 +120,11 @@ class EcgPaper extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SizedBox(
-        width: seconds * 25 * pxPerMm,
+        width: strip.seconds * 25 * pxPerMm,
         height: heightMm * pxPerMm,
         child: CustomPaint(
           painter: _EcgPainter(
-            samples: synthEcg(rhythm, seconds: seconds),
+            strip: strip,
             pxPerMm: pxPerMm,
             highlights: highlights,
             leadLabel: leadLabel,
@@ -132,11 +144,12 @@ void _paintHighlights(Canvas canvas, Size size, List<(double, double)> ranges, d
   }
 }
 
-Path _tracePath(List<double> samples, double pxPerSec, double pxPerMv, double base, double h, [double part = 1]) {
+Path _tracePath(EcgStrip strip, double pxPerSec, double pxPerMv, double base, double h, [double part = 1]) {
   final path = Path();
+  final samples = strip.samples;
   final n = (samples.length * part).round();
   for (var i = 0; i < n; i++) {
-    final x = i / _EcgPainter.fs * pxPerSec;
+    final x = i / strip.fs * pxPerSec;
     final y = (base - samples[i] * pxPerMv).clamp(1.0, h - 1);
     i == 0 ? path.moveTo(x, y) : path.lineTo(x, y);
   }
@@ -145,7 +158,7 @@ Path _tracePath(List<double> samples, double pxPerSec, double pxPerMv, double ba
 
 class _EcgPainter extends CustomPainter {
   _EcgPainter({
-    required this.samples,
+    required this.strip,
     required this.pxPerMm,
     required this.highlights,
     required this.traceColor,
@@ -153,14 +166,12 @@ class _EcgPainter extends CustomPainter {
     this.leadLabel,
   });
 
-  final List<double> samples;
+  final EcgStrip strip;
   final double pxPerMm;
   final List<(double, double)> highlights;
   final Color traceColor;
   final double progress;
   final String? leadLabel;
-
-  static const fs = 250;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -184,15 +195,16 @@ class _EcgPainter extends CustomPainter {
     _paintHighlights(canvas, size, highlights, pxPerSec, 4);
     final base = size.height * 0.62;
     canvas.drawPath(
-        _tracePath(samples, pxPerSec, 10 * pxPerMm, base, size.height, progress),
+        _tracePath(strip, pxPerSec, 10 * pxPerMm, base, size.height, progress),
         Paint()
           ..color = traceColor
           ..style = PaintingStyle.stroke
           ..strokeWidth = 2
           ..strokeJoin = StrokeJoin.round);
     if (progress > 0 && progress < 1) {
+      final samples = strip.samples;
       final i = (samples.length * progress).round().clamp(1, samples.length) - 1;
-      canvas.drawCircle(Offset(i / fs * pxPerSec, base - samples[i] * 10 * pxPerMm), 5, Paint()..color = traceColor);
+      canvas.drawCircle(Offset(i / strip.fs * pxPerSec, base - samples[i] * 10 * pxPerMm), 5, Paint()..color = traceColor);
     }
 
     if (leadLabel != null) {
@@ -206,21 +218,22 @@ class _EcgPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _EcgPainter old) =>
-      old.samples != samples ||
+      old.strip.samples != strip.samples ||
       old.highlights != highlights ||
       old.progress != progress ||
       old.pxPerMm != pxPerMm ||
       old.traceColor != traceColor;
 }
 
-/// The result trace: a full-width strip that opens at the first marked place, and under it
-/// the whole 10 s with a window that shows (and moves) the visible part.
-class TraceViewer extends StatefulWidget {
-  const TraceViewer({super.key, required this.rhythm, required this.highlights});
-  final DemoRhythm rhythm;
-  final List<(double, double)> highlights;
+/// "Demo: synthetic ECG" or "Read from the photo": said next to every trace.
+String traceSource(AppLocalizations l, EcgStrip s) => s.isDemo ? l.demoTrace : l.realTrace;
 
-  static const seconds = 10.0;
+/// The result trace: a full-width strip that opens at the first marked place, and under it
+/// the whole recording with a window that shows (and moves) the visible part.
+class TraceViewer extends StatefulWidget {
+  const TraceViewer({super.key, required this.strip, required this.highlights});
+  final EcgStrip strip;
+  final List<(double, double)> highlights;
 
   @override
   State<TraceViewer> createState() => _TraceViewerState();
@@ -228,7 +241,7 @@ class TraceViewer extends StatefulWidget {
 
 class _TraceViewerState extends State<TraceViewer> {
   static const _pxPerMm = 4.2;
-  static const _width = TraceViewer.seconds * 25 * _pxPerMm;
+  double get _width => widget.strip.seconds * 25 * _pxPerMm;
   ScrollController? _scroll;
 
   @override
@@ -243,7 +256,7 @@ class _TraceViewerState extends State<TraceViewer> {
   double _start(double view) {
     if (widget.highlights.isEmpty) return 0;
     final (a, b) = widget.highlights.first;
-    return ((a + b) / 2 / TraceViewer.seconds * _width - view / 2).clamp(0, _max(view));
+    return ((a + b) / 2 / widget.strip.seconds * _width - view / 2).clamp(0, _max(view));
   }
 
   void _jump(double x, double view) =>
@@ -256,17 +269,17 @@ class _TraceViewerState extends State<TraceViewer> {
       final view = box.maxWidth;
       _scroll ??= ScrollController(
           initialScrollOffset:
-              widget.highlights.any((h) => h.$2 - h.$1 >= TraceViewer.seconds) ? 0 : _start(view));
+              widget.highlights.any((h) => h.$2 - h.$1 >= widget.strip.seconds) ? 0 : _start(view));
       return Semantics(
         image: true,
-        label: '${l.ecgTrace}. ${l.demoTrace}',
+        label: '${l.ecgTrace}. ${traceSource(l, widget.strip)}',
         child: ExcludeSemantics(
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             SingleChildScrollView(
               controller: _scroll,
               scrollDirection: Axis.horizontal,
               child: EcgPaper(
-                rhythm: widget.rhythm,
+                strip: widget.strip,
                 pxPerMm: _pxPerMm,
                 heightMm: 34,
                 highlights: widget.highlights,
@@ -282,7 +295,7 @@ class _TraceViewerState extends State<TraceViewer> {
                   height: Tokens.touchMin,
                   child: CustomPaint(
                     painter: _OverviewPainter(
-                      samples: synthEcg(widget.rhythm),
+                      strip: widget.strip,
                       highlights: widget.highlights,
                       scroll: _scroll!,
                       visible: view / _width,
@@ -298,9 +311,9 @@ class _TraceViewerState extends State<TraceViewer> {
 }
 
 class _OverviewPainter extends CustomPainter {
-  _OverviewPainter({required this.samples, required this.highlights, required this.scroll, required this.visible})
+  _OverviewPainter({required this.strip, required this.highlights, required this.scroll, required this.visible})
       : super(repaint: scroll);
-  final List<double> samples;
+  final EcgStrip strip;
   final List<(double, double)> highlights;
   final ScrollController scroll;
   final double visible;
@@ -308,17 +321,17 @@ class _OverviewPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     canvas.drawRect(Offset.zero & size, Paint()..color = Tokens.band);
-    final pxPerSec = size.width / TraceViewer.seconds;
+    final pxPerSec = size.width / strip.seconds;
     _paintHighlights(canvas, size, highlights, pxPerSec, 2);
     canvas.drawPath(
-        _tracePath(samples, pxPerSec, size.height * 0.42, size.height * 0.66, size.height),
+        _tracePath(strip, pxPerSec, size.height * 0.42, size.height * 0.66, size.height),
         Paint()
           ..color = Tokens.inkMuted
           ..style = PaintingStyle.stroke
           ..strokeWidth = 1);
     final at = scroll.hasClients ? scroll.offset : scroll.initialScrollOffset;
     final w = size.width * visible;
-    final left = (at / (_TraceViewerState._width) * size.width).clamp(0.0, size.width - w);
+    final left = (at / (strip.seconds * 25 * _TraceViewerState._pxPerMm) * size.width).clamp(0.0, size.width - w);
     canvas.drawRRect(
         RRect.fromRectAndRadius(Rect.fromLTWH(left, 0, w, size.height).deflate(1.5), const Radius.circular(4)),
         Paint()
@@ -329,13 +342,13 @@ class _OverviewPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _OverviewPainter old) =>
-      old.samples != samples || old.visible != visible || old.highlights != highlights;
+      old.strip.samples != strip.samples || old.visible != visible || old.highlights != highlights;
 }
 
 /// Full-screen trace with pinch zoom, for checking against the paper.
 class TraceFullScreen extends StatelessWidget {
-  const TraceFullScreen({super.key, required this.rhythm, required this.highlights});
-  final DemoRhythm rhythm;
+  const TraceFullScreen({super.key, required this.strip, required this.highlights});
+  final EcgStrip strip;
   final List<(double, double)> highlights;
 
   @override
@@ -349,7 +362,7 @@ class TraceFullScreen extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(Tokens.s4, Tokens.s2, Tokens.s2, Tokens.s2),
             child: Row(children: [
               Expanded(
-                child: Text('${l.ecgTrace} · ${l.demoTrace}', style: AppType.strong.copyWith(color: Colors.white)),
+                child: Text('${l.ecgTrace} · ${traceSource(l, strip)}', style: AppType.strong.copyWith(color: Colors.white)),
               ),
               TextButton.icon(
                 style: TextButton.styleFrom(foregroundColor: Colors.white),
@@ -373,7 +386,7 @@ class TraceFullScreen extends StatelessWidget {
                     height: box.maxHeight,
                     child: Center(
                       child: EcgPaper(
-                          rhythm: rhythm, pxPerMm: 7, heightMm: 40, highlights: highlights, leadLabel: 'II'),
+                          strip: strip, pxPerMm: 7, heightMm: 40, highlights: highlights, leadLabel: 'II'),
                     ),
                   ),
                 ),

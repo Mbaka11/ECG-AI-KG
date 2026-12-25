@@ -23,7 +23,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get welcomeBody =>
-      'Сфотографируйте бумажную ЭКГ. Приложение покажет, насколько это может быть срочно, и что делать дальше. Работает без интернета.';
+      'Сфотографируйте бумажную ЭКГ. Приложение покажет, насколько это может быть срочно, и что делать дальше. Фото читает сервер анализа на этом компьютере; без него работают только демо-случаи.';
 
   @override
   String get researchTitle => 'Исследовательский прототип';
@@ -58,16 +58,6 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get noCases => 'Случаев пока нет. Здесь появятся ваши ЭКГ.';
-
-  @override
-  String get online => 'В сети';
-
-  @override
-  String get offline => 'Без сети';
-
-  @override
-  String get offlineHint =>
-      'Приложение работает и без интернета. Случаи отправятся, когда появится связь.';
 
   @override
   String get historyHint => 'Случаи хранятся на этом телефоне (последние 50).';
@@ -161,8 +151,7 @@ class AppLocalizationsRu extends AppLocalizations {
       'Четыре точки должны стоять на углах сетки ЭКГ. Перетащите точку или нажмите на неё, а затем на нужное место.';
 
   @override
-  String get cropStub =>
-      'Демо: приложение пока не ищет углы. Это только начальное положение.';
+  String get cropStub => 'Демо: этот лист нарисован, его углы уже известны.';
 
   @override
   String get cropReset => 'Сбросить';
@@ -301,13 +290,10 @@ class AppLocalizationsRu extends AppLocalizations {
       'Имя и номер не нужны. Не фотографируйте имя пациента.';
 
   @override
-  String get analyse => 'Анализировать';
-
-  @override
   String get analysing => 'Анализ…';
 
   @override
-  String get onDevice => 'На телефоне, интернет не нужен';
+  String get onDevice => 'Демо: анализ не выполняется';
 
   @override
   String get procPhoto => 'Выравнивание фото';
@@ -335,13 +321,6 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get pdfFailed => 'Не удалось создать PDF. Попробуйте ещё раз.';
-
-  @override
-  String get usePhoneCamera => 'Камера телефона';
-
-  @override
-  String get photoDemoNote =>
-      'Демо: это фото пока не анализируется. Результат строится по выбранному ниже образцу.';
 
   @override
   String get urgencyRed => 'Срочно — действуйте сейчас';
@@ -442,7 +421,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get dataText =>
-      'На телефоне: фото ЭКГ, результат, возрастная группа, пол и симптомы последних 50 случаев. Без имён и номеров документов. Случай покидает телефон только когда вы отправляете его эксперту. На сервере фото удаляются через 30 дней.';
+      'На телефоне: результат, отведение II, возрастная группа, пол и симптомы последних 50 случаев. Фото не сохраняется. Без имён и номеров документов. Для анализа фото передаётся на сервер анализа на этом компьютере, который его не хранит. Возраст, пол и симптомы не передаются.';
 
   @override
   String get limitations => 'Ограничения';
@@ -450,6 +429,196 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get limitationsText =>
       'Ещё не проверено на кыргызских ЭКГ. Может пропустить неотложное состояние. Качество фото влияет на результат. По короткой ленте оценивается только ритм.';
+
+  @override
+  String get demoBanner => 'ДЕМО: вымышленный случай, без анализа';
+
+  @override
+  String get demoTag => 'Демо';
+
+  @override
+  String get useDemo => 'Открыть демо-лист';
+
+  @override
+  String get demoOnline => 'Демо: считать, что телефон в сети';
+
+  @override
+  String get testModeNote =>
+      'Тестовый режим: сервер отдаёт ранее сохранённые данные.';
+
+  @override
+  String get serverTitle => 'Сервер анализа';
+
+  @override
+  String get serverAddress => 'Адрес';
+
+  @override
+  String get serverHint =>
+      'Только сервер на этом компьютере: 127.0.0.1 или localhost, а в эмуляторе Android — 10.0.2.2.';
+
+  @override
+  String get serverNotAllowed => 'Этот адрес не разрешён. Остаётся прежний.';
+
+  @override
+  String get serverCheck => 'Сохранить и проверить';
+
+  @override
+  String get serverReady => 'Сервер готов';
+
+  @override
+  String get serverTest => 'Сервер: тест';
+
+  @override
+  String get serverLoading => 'Сервер запускается';
+
+  @override
+  String get serverFailed => 'Сервер: ошибка модели';
+
+  @override
+  String get serverDown => 'Нет сервера';
+
+  @override
+  String get readingPhoto => 'Сервер читает фото. Это может занять минуту.';
+
+  @override
+  String get cornersFound =>
+      'Сервер нашёл эти углы. Двигайте их, только если они неверны.';
+
+  @override
+  String get cornersNotFound =>
+      'Сервер не нашёл сетку ЭКГ. Поставьте точки на её углы сами или переснимите.';
+
+  @override
+  String get tryAgain => 'Повторить';
+
+  @override
+  String get failKept => 'Результата пока нет. Фото и ваши ответы сохранены.';
+
+  @override
+  String get failUnreachable =>
+      'Сервер анализа не отвечает. Запустите его на компьютере и повторите.';
+
+  @override
+  String get failTimeout => 'Сервер отвечал слишком долго.';
+
+  @override
+  String get failBusy =>
+      'Сервер занят другими фото. Подождите несколько секунд.';
+
+  @override
+  String get failLoading => 'Сервер ещё запускается. Подождите минуту.';
+
+  @override
+  String get failModel =>
+      'Сервер не смог загрузить модель. Посмотрите окно сервера на компьютере.';
+
+  @override
+  String get failBroken =>
+      'Ответ сервера повреждён или неполон, поэтому он не показан.';
+
+  @override
+  String get failPhoto => 'Этот файл не читается. Выберите фото JPEG или PNG.';
+
+  @override
+  String get failTooLarge =>
+      'Фото слишком большое: не более 20 МБ и 60 мегапикселей.';
+
+  @override
+  String get failCorners =>
+      'Сервер не может использовать эти углы. Вернитесь и исправьте их.';
+
+  @override
+  String get failServer => 'Сервер сообщил об ошибке.';
+
+  @override
+  String get failStep =>
+      'Часть анализа на сервере не выполнена. Возможно, фото хорошее.';
+
+  @override
+  String get whyNoPage =>
+      'Лист ЭКГ не найден. Снимите лист целиком на тёмном фоне.';
+
+  @override
+  String get whyCutOff =>
+      'Часть листа не попала в кадр. Все четыре угла должны быть видны.';
+
+  @override
+  String get whyTooSmall => 'Лист на фото слишком мелкий. Подойдите ближе.';
+
+  @override
+  String get whyBlurry =>
+      'Фото размыто. Держите телефон неподвижно, пока он наводит резкость.';
+
+  @override
+  String get whyTooDark => 'Фото слишком тёмное. Добавьте света.';
+
+  @override
+  String get whyGlare => 'Бумага бликует. Выключите вспышку или измените угол.';
+
+  @override
+  String get whyUnevenLight => 'На листе тень. Нужен ровный свет.';
+
+  @override
+  String get whyUpsideDown => 'Лист перевёрнут. Поверните его и переснимите.';
+
+  @override
+  String get whyLeadsMissing =>
+      'Некоторые отведения не прочитаны. Расправьте лист и снимите ближе.';
+
+  @override
+  String get whySignalImplausible =>
+      'Прочитанное не похоже на кривую ЭКГ. Проверьте углы или переснимите.';
+
+  @override
+  String get whyUnsupportedLayout =>
+      'Формат печати не распознан. Приложение читает листы с 3 рядами по 4 отведения.';
+
+  @override
+  String get whyOther => 'Фото не прошло проверку. Переснимите.';
+
+  @override
+  String get alarmInPoorPhoto =>
+      'На этом фото приложение нашло то, что может быть срочным. Сначала посмотрите результат, затем переснимите.';
+
+  @override
+  String get retakeToo =>
+      'Фото плохо читается. Действуйте по этому результату и сделайте новое фото.';
+
+  @override
+  String get patternsUnavailable =>
+      'Признаки инфаркта и другие признаки НЕ проверены: эта часть сервера не работала. Проверен только ритм.';
+
+  @override
+  String get assumed => 'принято, не измерено';
+
+  @override
+  String get photoGood => 'читается';
+
+  @override
+  String get photoPoor => 'плохо читается';
+
+  @override
+  String get realTrace => 'Прочитано с фото. Сравните с бумагой.';
+
+  @override
+  String get noTrace => 'Отведение II не прочитано, поэтому кривой нет.';
+
+  @override
+  String get showResult => 'Показать результат';
+
+  @override
+  String get sendNotBuilt =>
+      'Приложение пока не умеет отправлять случаи, ничего не отправлено. Сохраните PDF и отправьте его привычным способом. Имени в нём нет.';
+
+  @override
+  String leadsRead(int n) {
+    return '$n из 12';
+  }
+
+  @override
+  String leadsNotRead(String list) {
+    return 'Не прочитаны: $list';
+  }
 
   @override
   String bpm(int n) {

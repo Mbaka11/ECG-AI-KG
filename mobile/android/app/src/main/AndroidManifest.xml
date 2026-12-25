@@ -1,5 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- The photo goes to the analysis server on the computer; see network_security_config. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <application
+        android:networkSecurityConfig="@xml/network_security_config"
         android:label="ecg_ai_kg"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">

@@ -1,8 +1,10 @@
 import 'package:ecg_ai_kg/app.dart';
+import 'package:ecg_ai_kg/capture/demo_photo.dart';
 import 'package:ecg_ai_kg/capture/page_quad.dart';
 import 'package:ecg_ai_kg/l10n/app_localizations.dart';
 import 'package:ecg_ai_kg/models/ecg_case.dart';
 import 'package:ecg_ai_kg/screens/capture_screens.dart';
+import 'package:ecg_ai_kg/server/analysis_api.dart';
 import 'package:ecg_ai_kg/state/app_state.dart';
 import 'package:ecg_ai_kg/theme/tokens.dart';
 import 'package:ecg_ai_kg/widgets/common.dart';
@@ -12,6 +14,8 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'fakes.dart';
 
 const _cases = {
   Urgency.red: 'C-10388',
@@ -30,11 +34,13 @@ Future<ProviderContainer> _open(WidgetTester tester, String route,
   tester.platformDispatcher.textScaleFactorTestValue = textScale;
   addTearDown(tester.view.reset);
   addTearDown(tester.platformDispatcher.clearAllTestValues);
-  final container = ProviderContainer();
+  final container = ProviderContainer(overrides: [analysisApiProvider.overrideWithValue(FakeApi([FailureKind.unreachable]))]);
   addTearDown(container.dispose);
   container.read(settingsProvider.notifier).setLang(lang);
   await tester.pumpWidget(UncontrolledProviderScope(container: container, child: const EcgApp()));
   await tester.pumpAndSettle();
+  // The capture steps open only for a photo or for a demo that was asked for.
+  container.read(draftProvider.notifier).startDemo();
   container.read(routerProvider).go(route);
   // Fixed pumps: the processing screen would finish under pumpAndSettle.
   for (var i = 0; i < 4; i++) {
@@ -169,7 +175,7 @@ void main() {
     c.read(draftProvider.notifier)
       ..setScenario(Scenario.green)
       ..toggleSymptom(Symptom.chestPain);
-    final ecg = c.read(casesProvider.notifier).addFromDraft(c.read(draftProvider));
+    final ecg = c.read(casesProvider.notifier).addDemo(c.read(draftProvider));
     c.read(routerProvider).go('/case/${ecg.id}');
     await tester.pumpAndSettle();
     final notice = find.text(l.symptomsOverride(l.symChestPain));
@@ -205,9 +211,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text(l.openCamera));
     await tester.pumpAndSettle();
-    await tester.tap(find.bySemanticsLabel(l.takePhoto).last);
+    await tester.tap(find.text(l.useDemo));
     await tester.pumpAndSettle();
-    expect(find.text(l.cropStub), findsOneWidget, reason: 'the stub must say that it is one');
+    expect(find.text(l.cropStub), findsOneWidget, reason: 'a demo must say that it is one');
 
     // Drag the top left corner, then put it back.
     final before = c.read(draftProvider).quad;
@@ -217,7 +223,8 @@ void main() {
     expect(moved, isNot(before));
     await tester.tap(find.text(l.cropReset));
     await tester.pumpAndSettle();
-    final reset = c.read(draftProvider).quad!;
+    expect(c.read(draftProvider).quad, isNull);
+    final reset = DemoPhoto.gridQuad;
     expect(moved.tl.dx, closeTo(reset.tl.dx + 30 / 412, 0.01));
     expect(moved.br, reset.br);
 
@@ -231,13 +238,15 @@ void main() {
     await tester.pumpAndSettle();
     expect(c.read(draftProvider).quad!.tl.dx, closeTo(0.3, 0.01));
     await tester.tap(find.text(l.cropReset));
+    await tester.pumpAndSettle();
+    expect(c.read(draftProvider).quad, isNull);
 
     await tester.tap(find.text(l.usePhoto));
     await tester.pumpAndSettle();
     expect(find.byType(QualityCheckScreen), findsOneWidget);
     await tester.tap(find.text(l.usePhoto));
     await tester.pumpAndSettle();
-    await tester.tap(find.text(l.analyse));
+    await tester.tap(find.text(l.showResult));
     await tester.pumpAndSettle(const Duration(seconds: 1));
     expect(find.text(l.urgencyRed), findsOneWidget);
     expect(c.read(casesProvider).first.sync, SyncState.localOnly);
