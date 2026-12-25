@@ -90,7 +90,8 @@ def main() -> None:
             "hr": hr, "hr_before": hr_old, "hr_true": b["hr_true"], "leads": len(r["signals"]["leads"]),
             "leads_before": b["leads_found"], "verdict": r["quality"]["verdict"], "reasons": " ".join(r["quality"]["reasons"]),
             "findings": " ".join(x["rule"] for x in r["rhythm"]["findings"]),
-            "corner0": r["crop"] and r["crop"]["corners"][0], "seconds": round(wall[-1], 2), "digitise_ms": r["timings_ms"].get("digitise")})
+            "corner0": r["crop"] and r["crop"]["corners"][0], "seconds": round(wall[-1], 2), "digitise_ms": r["timings_ms"].get("digitise"),
+            "photo_check_ms": r["timings_ms"].get("photo_quality"), "signal_check_ms": r["timings_ms"].get("signal_quality")})
         print(*rows[-1].values(), flush=True)
     with open(a.out, "w", newline="") as fh:
         w = csv.DictWriter(fh, fieldnames=list(rows[0]))
