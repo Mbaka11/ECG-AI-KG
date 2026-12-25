@@ -175,7 +175,7 @@
   "whyUpsideDown": "The sheet is upside down. Turn it, then retake the photo.",
   "whyLeadsMissing": "Some leads could not be read. Flatten the sheet and take the photo from closer.",
   "whySignalImplausible": "What was read does not look like an ECG trace. Check the corners, or retake the photo.",
-  "whyUnsupportedLayout": "The print layout was not recognised. The app reads sheets with 3 rows of 4 leads.",
+  "whyUnsupportedLayout": "The rows of the ECG are not where the app expects them. Flatten the sheet and check the corners. The app reads sheets with 3 rows of 4 leads and lead II below.",
   "whyOther": "The photo did not pass the check. Retake it.",
   "alarmInPoorPhoto": "The app found something in this photo that may be urgent. Look at the result first, then retake the photo.",
   "retakeToo": "The photo is hard to read. Act on this result, and also take a new photo.",

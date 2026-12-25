@@ -571,7 +571,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get whyUnsupportedLayout =>
-      'Формат печати не распознан. Приложение читает листы с 3 рядами по 4 отведения.';
+      'Ряды ЭКГ не там, где их ждёт приложение. Расправьте лист и проверьте углы. Приложение читает листы с 3 рядами по 4 отведения и отведением II внизу.';
 
   @override
   String get whyOther => 'Фото не прошло проверку. Переснимите.';

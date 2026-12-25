@@ -1153,7 +1153,7 @@ abstract class AppLocalizations {
   /// No description provided for @whyUnsupportedLayout.
   ///
   /// In en, this message translates to:
-  /// **'The print layout was not recognised. The app reads sheets with 3 rows of 4 leads.'**
+  /// **'The rows of the ECG are not where the app expects them. Flatten the sheet and check the corners. The app reads sheets with 3 rows of 4 leads and lead II below.'**
   String get whyUnsupportedLayout;
 
   /// No description provided for @whyOther.

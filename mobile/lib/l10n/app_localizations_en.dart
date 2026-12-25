@@ -581,7 +581,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get whyUnsupportedLayout =>
-      'The print layout was not recognised. The app reads sheets with 3 rows of 4 leads.';
+      'The rows of the ECG are not where the app expects them. Flatten the sheet and check the corners. The app reads sheets with 3 rows of 4 leads and lead II below.';
 
   @override
   String get whyOther => 'The photo did not pass the check. Retake it.';
