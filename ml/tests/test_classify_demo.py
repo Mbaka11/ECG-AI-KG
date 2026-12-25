@@ -7,7 +7,7 @@ import pandas as pd
 import pytest
 
 torch = pytest.importorskip("torch")
-from classify import data, evaluate, predict, train  # noqa: E402
+from classify import compare, data, evaluate, predict, train  # noqa: E402
 from classify.model import ECGNet  # noqa: E402
 from classify.study import CHANGES, DEMO, merge  # noqa: E402
 
@@ -94,3 +94,33 @@ def test_server_interface_old_checkpoint_and_optional_arguments(tmp_path):
         b = predict.predict_page(sig, age_band="65+", sex="female", out=tmp_path)
         assert a["leads_read"] == 12 and (name == "new" or a == b)
     assert evaluate.usable_leads(np.ones((12, 1000), bool)).all()
+
+
+def test_threshold_rules_and_trade_off():
+    rng = np.random.default_rng(0)
+    y = np.zeros((400, 6))
+    y[:200, 0] = 1  # NORM
+    y[200:300, 1] = 1  # MI
+    p = rng.random((400, 6)).astype(np.float32)
+    p[:, 1] = np.clip(p[:, 1] + 0.4 * y[:, 1], 0, 1)
+    y[300:, 2:] = 1
+    spec = compare.thresholds(y, p, "spec90")
+    assert 0.90 <= (p[y[:, 1] == 0, 1] < spec["MI"]).mean() <= 0.91
+    sens = compare.thresholds(y, p, "sens95")
+    assert 0.95 <= (p[y[:, 1] == 1, 1] >= sens["MI"]).mean() <= 0.96
+    strict, loose = (compare.trade_off(y, p, t) for t in (spec, sens))
+    assert strict["MI specificity"] > loose["MI specificity"] and strict["MI sensitivity"] < loose["MI sensitivity"]
+    assert strict["NORM records with an abnormal flag"] < loose["NORM records with an abnormal flag"]
+
+
+def test_subgroups_cover_everyone_once_and_differences_are_paired():
+    df = pd.DataFrame({"age": [39, 40, 64, 65, 300, 45] * 20, "sex": [0, 1, 0, 1, 1, 1] * 20})
+    g = compare.groups_of(df)
+    cells = [f"{w} {a}" for w in ("men", "women") for a in ("under 40", "40-64", "65+")]
+    assert (sum(g[c].astype(int) for c in cells) == 1).all()
+    assert g["women under 50"].sum() == 40 and g["women 65+"].sum() == 40
+    y = np.zeros((120, 6))
+    y[::2, 1] = 1
+    p = np.random.default_rng(0).random((120, 6))
+    t = compare.subgroup_table(df, y, np.arange(120), {"a": (p, 0.5), "b": (p, 0.5)}, n=20)
+    assert t.loc["all", "sens b - a"] == "+0.000 [+0.000, +0.000]" and t.loc["all", "MI records"] == 60
