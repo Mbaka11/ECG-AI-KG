@@ -16,7 +16,7 @@ void main() {
     expect(find.text('Начать'), findsOneWidget);
     final start = tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Начать'));
     expect(start.onPressed, isNull);
-    await tester.tap(find.byType(Checkbox));
+    await tester.tap(find.text('Я понимаю'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Начать'));
     await tester.pumpAndSettle();
