@@ -1,0 +1,204 @@
+"""The HTTP contract, with a fake network."""
+
+import json
+import logging
+import threading
+
+import numpy as np
+import pytest
+from ecg_server import settings
+from ecg_server.app import create_app
+from ecg_server.digitiser import NetworkError, Reading
+from ecg_server.safety import LEADS
+from fastapi.testclient import TestClient
+
+from conftest import FakeNetwork, FixedQuality, encode, leads, page_mask
+
+URL = "/v1/analyses"
+
+
+def client(network=None, quality=None) -> TestClient:
+    return TestClient(create_app(network or FakeNetwork(), quality or FixedQuality()), base_url="http://127.0.0.1")
+
+
+def post(c, photo, **data):
+    return c.post(URL, files={"photo": ("name.jpg", photo, "image/jpeg")}, data=data)
+
+
+def reading(hr=75, only=LEADS, mask=None):
+    return Reading(leads(hr, only), page_mask() if mask is None else mask)
+
+
+def urgency(photo, network=None, quality=None):
+    r = post(client(network, quality), photo)
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def test_answer_has_exactly_the_fields_of_the_contract(photo):
+    a = urgency(photo)
+    assert set(a) == {"id", "api_version", "status", "urgency", "quality", "rhythm", "patterns", "patterns_status",
+                      "signals", "crop", "model_versions", "disclaimer", "timings_ms"}
+    assert (a["api_version"], a["status"], a["urgency"]) == ("1", "done", "green")
+    assert a["quality"] == {"verdict": "good", "reasons": [], "metrics": {}}
+    assert a["rhythm"]["heart_rate_bpm"] == pytest.approx(75, abs=2)
+    assert (a["patterns"], a["patterns_status"]) == ([], "unavailable")
+    assert a["signals"]["fs"] == 500 and set(a["signals"]["leads"]) == set(LEADS)
+    assert len(a["signals"]["leads"]["II"]) == 5000
+    assert a["crop"]["method"] == "auto" and len(a["crop"]["corners"]) == 4
+    assert set(a["model_versions"]) == {"digitiser", "rules", "classifier"}
+    assert a["disclaimer"] == "Decision support only, not a diagnosis."
+    assert a["timings_ms"]["total"] > 0
+    assert "normal" not in json.dumps(a).lower()  # contract rule 4
+
+
+def test_slow_rate(photo):
+    a = urgency(photo, FakeNetwork(reading(35)))
+    assert a["urgency"] == "red"
+    assert {"rule": "very_slow_avb", "urgency": "red"} in a["rhythm"]["findings"]
+
+
+@pytest.mark.parametrize("network,quality", [
+    (FakeNetwork(NetworkError("x")), None),
+    (FakeNetwork(MemoryError()), None),
+    (FakeNetwork(Reading({}, np.zeros((850, 1100), np.uint8))), None),
+    (FakeNetwork(reading(only=[x for x in LEADS if x != "V3"])), None),
+    (FakeNetwork(reading(only=[x for x in LEADS if x != "II"])), None),
+    (FakeNetwork(reading(mask=np.zeros((850, 1100), np.uint8))), None),
+    (FakeNetwork(Reading({k: np.zeros(5000) for k in LEADS}, page_mask())), None),
+    (FakeNetwork(Reading({k: np.full(5000, np.nan) for k in LEADS}, page_mask())), None),
+    (FakeNetwork(patterns=RuntimeError()), None),
+    (FakeNetwork(patterns={"status": "ok", "patterns": [{"code": "MI"}]}), None),
+    (FakeNetwork(patterns={"status": "ok", "patterns": [{"code": "MI", "probability": float("nan"),
+                                                         "above_threshold": False}]}), None),
+    (FakeNetwork(patterns={"status": "fine", "patterns": []}), None),
+    (FakeNetwork(patterns={"status": "not_enough_leads", "patterns": []}), None),
+    (None, FixedQuality(photo="retake")), (None, FixedQuality(photo="reject")), (None, FixedQuality(photo=ValueError())),
+    (None, FixedQuality(signal="retake")), (None, FixedQuality(signal="reject")), (None, FixedQuality(signal=ValueError())),
+])
+def test_every_failure_is_grey(photo, network, quality):
+    a = urgency(photo, network, quality)
+    assert a["urgency"] == "grey"
+
+
+def test_reject_stops_before_the_network(photo):
+    net = FakeNetwork()
+    a = urgency(photo, net, FixedQuality(photo="reject"))
+    assert net.calls == 0 and a["crop"] is None and a["quality"]["verdict"] == "reject"
+
+
+def test_no_page_is_a_successful_grey_answer():
+    a = urgency(encode(np.zeros((900, 1200, 3), np.uint8)))
+    assert (a["urgency"], a["quality"]["verdict"], a["crop"]) == ("grey", "reject", None)
+    assert "no_page" in a["quality"]["reasons"]
+
+
+def test_missing_leads_are_named(photo):
+    a = urgency(photo, FakeNetwork(reading(only=LEADS[:8])))
+    assert "leads_missing" in a["quality"]["reasons"] and a["quality"]["verdict"] == "retake"
+
+
+def test_unusable_lead_ii_gives_no_heart_rate(photo):
+    noise = {**leads(), "II": np.random.default_rng(0).normal(0, 1, 5000)}
+    a = urgency(photo, FakeNetwork(Reading(noise, page_mask())))
+    assert a["urgency"] == "grey" and a["rhythm"]["heart_rate_bpm"] is None
+    assert "signal_implausible" in a["quality"]["reasons"]
+
+
+def test_positive_pattern(photo):
+    p = [{"code": "STTC", "probability": 0.8, "above_threshold": True},
+         {"code": "MI", "probability": 0.1, "above_threshold": False}]
+    a = urgency(photo, FakeNetwork(patterns={"status": "ok", "version": "c1", "patterns": p}))
+    assert (a["urgency"], a["patterns_status"], a["patterns"]) == ("yellow", "ok", p)
+    assert a["model_versions"]["classifier"] == "c1"
+
+
+def test_gaps_are_bridged_not_sent_as_nan(photo):
+    x = leads()
+    x["II"] = x["II"].copy()
+    x["II"][1000:1040] = np.nan
+    a = urgency(photo, FakeNetwork(Reading(x, page_mask())))
+    assert all(np.isfinite(a["signals"]["leads"]["II"]))
+
+
+def test_manual_corners_can_be_sent_back(photo):
+    c = client()
+    auto = post(c, photo).json()["crop"]["corners"]
+    again = post(c, photo, corners=json.dumps(auto)).json()["crop"]
+    assert again["method"] == "manual" and np.allclose(again["corners"], auto)
+    assert post(c, photo, corners="[[0,0]]").json()["error"]["code"] == "bad_corners"
+    page = c.post("/dev/flatten", files={"photo": photo}, data={"corners": json.dumps(auto)})
+    assert page.status_code == 200 and page.headers["content-type"] == "image/jpeg"
+
+
+def test_errors(photo, monkeypatch):
+    c = client()
+    for r, status in ((post(c, b"not an image"), 400), (c.post(URL), 400), (c.post(URL, data={"photo": "text"}), 400),
+                      (post(c, b"0" * (settings.MAX_BODY_BYTES + 1)), 413), (post(client(FakeNetwork(state="loading")), photo), 503)):
+        assert r.status_code == status and set(r.json()["error"]) == {"code", "message"}, r.text
+
+
+def test_too_many_requests(photo, monkeypatch):
+    monkeypatch.setattr(settings, "MAX_REQUESTS", 1)
+    net = FakeNetwork()
+    net.gate.clear()
+    c = client(net)
+    out = []
+    t = threading.Thread(target=lambda: out.append(post(c, photo).status_code))
+    t.start()
+    try:
+        for _ in range(200):
+            r = post(c, b"not an image")
+            if r.status_code == 503:
+                break
+        assert r.json()["error"]["code"] == "busy"
+    finally:
+        net.gate.set()
+        t.join()
+    assert out == [200] and post(c, photo).status_code == 200
+
+
+def test_health():
+    h = client().get("/v1/health").json()
+    assert h["status"] == "ready" and h["parts"]["classifier"] == {
+        "loaded": False, "source": "none", "version": "", "detail": "not installed"}
+    assert client(FakeNetwork(state="failed")).get("/v1/health").json()["parts"]["digitiser"]["loaded"] is False
+
+
+def test_only_local_pages_may_call(photo):
+    c = client()
+    ok = c.options(URL, headers={"Origin": "http://localhost:5555", "Access-Control-Request-Method": "POST"})
+    assert ok.headers["access-control-allow-origin"] == "http://localhost:5555"
+    for origin in ("https://example.com", "http://localhost.example.com", "null"):
+        r = c.post(URL, files={"photo": photo}, headers={"Origin": origin})
+        assert "access-control-allow-origin" not in r.headers
+    assert c.get("/v1/health", headers={"Host": "example.com"}).status_code == 400
+    assert settings.HOST == "127.0.0.1"
+
+
+def test_errors_carry_cors_headers():
+    r = client().post(URL, files={"photo": b"0" * (settings.MAX_BODY_BYTES + 1)}, headers={"Origin": "http://localhost:1"})
+    assert r.status_code == 413 and r.headers["access-control-allow-origin"] == "http://localhost:1"
+
+
+def test_nothing_personal_in_the_log(photo, caplog):
+    caplog.set_level(logging.DEBUG)
+    net = FakeNetwork(ValueError("content of the photo"))
+    client(net).post(URL, files={"photo": ("Ivan_Petrov.jpg", photo, "image/jpeg")})
+    assert "step digitise failed (ValueError)" in caplog.text
+    assert "Ivan" not in caplog.text and "content of the photo" not in caplog.text
+
+
+def test_openapi_and_developer_page():
+    c = client()
+    s = c.get("/openapi.json").json()
+    assert set(s["paths"]) == {"/v1/analyses", "/v1/health"}
+    assert {"200", "400", "413", "503"} <= set(s["paths"][URL]["post"]["responses"])
+    page = c.get("/").text
+    assert "http://" not in page and "https://" not in page
+
+
+def test_stored_openapi_is_up_to_date():
+    from pathlib import Path
+    stored = json.loads((Path(__file__).parents[1] / "openapi.json").read_text(encoding="utf-8"))
+    assert stored == create_app(FakeNetwork()).openapi(), "run: python -m ecg_server.export_openapi"
