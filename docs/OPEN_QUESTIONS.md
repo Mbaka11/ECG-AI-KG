@@ -40,6 +40,8 @@ A6. ⬜ Can you obtain the **unified emergency-care algorithms and referral rout
 A7. ⬜ Do FAPs have a working **blood pressure monitor and pulse oximeter**, and is any rapid
    troponin test available? *(Decides which fields the detailed form may ask.)*
 
+A8. ⬜ For the phone test: iPhone model, iOS version, and an e-mail address that may receive a login code? ([research 20](research/20-phone-testing-and-release.md))
+
 ## B. Research first — ask only if we find nothing
 
 B1. 🟡 **ECG machines** — partly answered: tenders show 3- and 6-channel portable thermal
