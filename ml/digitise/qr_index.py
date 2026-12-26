@@ -19,7 +19,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-PREFIX = "ECGAIKG:ptbxl:"
+PREFIX = re.compile(r"ECGAIKG:(?:ptbxl|chongqing):(\w+)")
 EXT = {".jpg", ".jpeg", ".png"}
 
 
@@ -38,8 +38,8 @@ def read_qr(path: Path) -> str:
                 text, *_ = det.detectAndDecode(im)
             except cv2.error:
                 continue
-            if text.startswith(PREFIX):
-                return text[len(PREFIX):]
+            if m := PREFIX.fullmatch(text):
+                return m.group(1)
     return ""
 
 
