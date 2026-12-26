@@ -11,6 +11,7 @@ import 'screens/patient_screen.dart';
 import 'screens/result_screen.dart';
 import 'screens/settings_screen.dart';
 import 'screens/welcome_screen.dart';
+import 'server/test_access.dart';
 import 'state/app_state.dart';
 import 'theme/app_theme.dart';
 
@@ -62,7 +63,7 @@ class EcgApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final lang = ref.watch(settingsProvider).lang;
     return MaterialApp.router(
-      title: 'ECG-AI KG',
+      title: appTitle,
       debugShowCheckedModeBanner: false,
       theme: buildTheme(),
       locale: Locale(lang),

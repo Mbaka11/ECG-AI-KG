@@ -68,6 +68,7 @@ class CaptureGuideScreen extends ConsumerWidget {
     return Scaffold(
       body: Column(children: [
         FlowHeader(title: l.guideTitle),
+        const TestPagesBanner(),
         Expanded(
           child: ListView(padding: EdgeInsets.zero, children: [
             const _GuidePicture(),
@@ -267,6 +268,7 @@ class CameraScreen extends ConsumerWidget {
             onPressed: () => context.push('/new/guide?from=camera'),
           ),
         ),
+        const TestPagesBanner(),
         Expanded(
           child: SafeArea(
             top: false,
