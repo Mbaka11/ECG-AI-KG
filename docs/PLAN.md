@@ -207,7 +207,8 @@ MVP scope decision, the cardiologist review, the hosting decision (open, ADR 000
   (AUROC 0.73). External test and cardiologist review still to do.
   Progress 2026-12-25: second model, now the server's default ([study](../ml/classify/STUDY.md)): infarction AUROC
   0.903 -> 0.931 on fold 10 and 0.73 -> 0.80 on the phone photos (not conclusive). Age and sex as network inputs do not
-  help. False alarms on normal photos do not decrease.*
+  help. False alarms on normal photos do not decrease.
+  Prepared 2026-12-25, waiting for data access: late-fusion study on MIMIC ([plan](../ml/fusion/STUDY.md), [access](research/18-mimic-access.md)).*
 - 3.3 Digitisation: generate synthetic paper-ECG images (ECG-Image-Kit) from known signals,
   including short 3/6-channel strips; start from existing open digitisers (Open-ECG-Digitizer,
   PhysioNet 2024 entries — licence decision first); measure SNR on public photo sets; then
