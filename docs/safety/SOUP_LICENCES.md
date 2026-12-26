@@ -137,3 +137,25 @@ metadata and the licence files inside each installed package.
 | numpy | 2.4.6 | BSD-3-Clause (bundled parts: 0BSD, MIT, Zlib, CC0) | Arrays | Allowed |
 | opencv-python-headless | 5.1.0.95 | Apache-2.0 (packaging MIT) | Page geometry | Allowed for local use. The wheel also contains FFmpeg (LGPL-2.1), which we do not call: use a build without it before shipping |
 | pytest, httpx | 9.2.0, 0.29.0 | MIT, BSD-3-Clause | Tests only | Not shipped |
+
+## Update 2026-12-26: candidates for offline analysis (none in use)
+
+From [research 19](../research/19-offline-on-device.md). Licences read on the repository, package or Kaggle page, not in every bundled file.
+Nothing was downloaded. Check the licence files again before adopting one.
+
+| Component | Version seen | Licence | Possible use | Product path |
+|---|---|---|---|---|
+| flutter_onnxruntime | 1.10.0 | MIT | Flutter binding, first choice | Yes, if chosen |
+| ONNX Runtime | 1.28.0 (used by the binding) | MIT | Inference engine | Yes, if chosen; read its third-party notices |
+| flutter_litert / LiteRT | 4.5.0 | Apache-2.0 | Second choice | Yes, if chosen |
+| executorch_flutter / ExecuTorch | 0.9.1 | MIT / BSD | Not chosen | Licence yes |
+| NCNN | - | BSD-3-Clause, with bundled parts under other licences | Not chosen | Licence yes, after check |
+| coremltools | - | BSD-3-Clause | Conversion tool, not shipped | Licence yes |
+| opencv_dart | 2.3.3 | Apache-2.0 | Page geometry in the app | Yes, if chosen; use a build without FFmpeg |
+| NeuroKit2 beat detection, rewritten in Dart | - | MIT | Heartbeats on the phone | Yes; keep the MIT notice |
+| hengck23 page and grid-point steps (code) | - | MIT | Ideas or code for flattening the page | Code yes |
+| hengck23 demo weights | - | "Unknown" on Kaggle | - | No |
+| Kaggle 5th place (dangnh0611): code / weights | - | MIT / "Unknown" | Comparison | Code yes, weights no |
+| Kaggle 3rd, 4th and 6th place: code and weights | - | No licence found | - | No |
+| PierreElias/ecg-digitizer (iOS) | - | No licence file; built on CC BY-SA 4.0 code | Proof that it is feasible | No |
+| ECGLight | - | Non-commercial; uses AGPL-3.0 YOLO | - | No |
