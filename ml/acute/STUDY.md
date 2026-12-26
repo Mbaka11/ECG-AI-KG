@@ -56,7 +56,57 @@ Passing only allows a proposal. Showing it in the app needs a separate PR and a 
 - Clean signals. Only real photos can confirm.
 
 ## Results
-None yet.
+Run on 2026-12-26: six networks, about 8 minutes of GPU time. Candidate on validation: `finetuned` (AUROC 0.888; `scratch` 0.874, `refit` 0.802,
+`current` 0.792, `age_sex` 0.625). The test patients were then scored once.
+
+### Test patients (2,718 ECGs, 413 acute infarctions)
+| Model | AUROC [95 % interval] | Gain of `finetuned` |
+|---|---|---|
+| **`finetuned`** | **0.881 [0.864, 0.901]** | |
+| `scratch` | 0.863 [0.840, 0.884] | +0.019 [+0.010, +0.028] |
+| `refit` | 0.793 [0.770, 0.814] | +0.088 [+0.070, +0.106] |
+| `current` | 0.786 [0.763, 0.808] | +0.095 [+0.076, +0.114] |
+| `age_sex` | 0.641 [0.613, 0.668] | +0.240 [+0.207, +0.273] |
+
+Recognised infarctions, every threshold set for 90 % specificity on validation:
+
+| | `current` | `refit` | `finetuned` |
+|---|---|---|---|
+| Acute infarction | 209/413 (51 %) | 215/413 (52 %) | **294/413 (71 %)** |
+| - STEMI | 161/223 (72 %) | 163/223 (73 %) | **193/223 (87 %)** |
+| - NSTEMI | 47/189 (25 %) | 51/189 (27 %) | **100/189 (53 %)** |
+| Blocked artery (OMI) | 93/162 (57 %) | 98/162 (60 %) | **126/162 (78 %)** |
+| Men | 167/321 (52 %) | 171/321 (53 %) | 231/321 (72 %) |
+| Women | 42/92 (46 %) | 44/92 (48 %) | 63/92 (68 %) |
+| Women under 50 | 0/4 | 0/4 | 1/4 |
+| 75 and over | 53/119 (45 %) | 54/119 (45 %) | 80/119 (67 %) |
+| False alerts, unstable angina | 11.8 % | 12.6 % | 12.3 % |
+| False alerts, no acute syndrome | 12.8 % | 12.4 % | 9.8 % |
+
+Without paced and VF/VT records (275/383) or without earlier stents (280/391) `finetuned` gives the same picture.
+
+### Outside this hospital (thresholds unchanged)
+| Alerts | `current` | `finetuned` |
+|---|---|---|
+| PTB-XL fold 10, normal ECGs | 2/963 | 10/963 (1.0 %) |
+| - infarction, stage I (acute) | 8/14 | 9/14 |
+| - infarction, stage II-III or III (old) | 88/207 | 63/207 |
+| - abnormal without infarction | 7/645 (1 %) | **88/645 (14 %)** |
+| Phone photos of normal ECGs | not computed | 3/32 |
+| Phone photos of infarctions, mostly old | not computed | 20/60 |
+
+### Decision rule
+1. Gain: **met**. 2. Women: **met**, sensitivity +0.207 [+0.109, +0.309] against `refit`. 3. Normal ECGs: **met**, 1.0 %.
+
+### Reading
+- Training on confirmed acute infarctions helps clearly, and age and sex do not explain it. Starting from PTB-XL adds a little.
+- **Still 29 % of the infarctions are missed, and 47 % of the NSTEMI.** A silent alert must never be read as "no infarction".
+- There is no evidence for women under 50: four infarctions.
+- Outside Chongqing the picture is incomplete: 14 acute records in PTB-XL prove nothing, and alerts on other abnormal ECGs rise from 1 % to 14 %.
+- On photos nothing is proven about acute infarction: the printed ECGs show mostly old ones.
+- Next, if the maintainer agrees: a second hospital with acute infarctions, printed and photographed Chongqing test ECGs, then a cardiologist's review.
+  Nothing changes in the app or the server.
 
 ## Deviations
-None yet.
+- Two of the 17,960 records are truncated (14262 in validation, 03228 in training; neither is an infarction). They stayed in as an empty signal.
+  The plan did not say what to do with them; no test patient is concerned.
