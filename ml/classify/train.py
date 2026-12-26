@@ -79,15 +79,17 @@ def statement_labels(min_count: int = 50) -> np.ndarray:
 
 def train(name: str, p_photo: float = 0.7, seed: int = 0, epochs: int = 40, bs: int = 128,
           lr: float = 3e-3, limit: int | None = None, out: Path = OUT, net: dict | None = None, mi_weight: float = 1.0,
-          aux: bool = False) -> list[dict]:
+          aux: bool = False, init: Path | None = None) -> list[dict]:
     """Returns the per-epoch history. Files: <out>/<name>/{last.pt, best.pt, history.json}.
 
-    net: options of ECGNet; {"demo": True} trains with age and sex. aux: also learn the SCP statements."""
+    net: options of ECGNet; {"demo": True} trains with age and sex. aux: also learn the SCP statements.
+    init: file with pre-trained {"features": weights} to start from; the last layer always starts fresh."""
     run = out / name
     run.mkdir(parents=True, exist_ok=True)
     cfg = dict(name=name, p_photo=p_photo, seed=seed, epochs=epochs, bs=bs, lr=lr, limit=limit)
     # only what differs from the first study, so that its checkpoints are still recognised
     cfg |= ({"net": net} if net else {}) | ({"mi_weight": mi_weight} if mi_weight != 1 else {}) | ({"aux": True} if aux else {})
+    cfg |= {"init": Path(init).name} if init else {}
     last = run / "last.pt"
     state = torch.load(last, map_location="cpu", weights_only=True) if last.exists() else None
     if state and state["cfg"] != cfg:
@@ -110,6 +112,8 @@ def train(name: str, p_photo: float = 0.7, seed: int = 0, epochs: int = 40, bs: 
     weight = torch.tensor([mi_weight if c == "MI" else 1.0 for c in CLASSES], device=dev) if mi_weight != 1 else None
     torch.manual_seed(seed)
     model = ECGNet(**net).to(dev)
+    if init and not state:
+        model.features.load_state_dict(torch.load(init, map_location=dev, weights_only=True)["features"])
     opt = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=0.01)
     steps = len(xtr) // bs
     sched = torch.optim.lr_scheduler.OneCycleLR(opt, lr, total_steps=steps * epochs)
