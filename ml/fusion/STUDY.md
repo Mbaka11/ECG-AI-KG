@@ -38,14 +38,14 @@ Version 2.2 of MIMIC-IV, not 3.1: the ECG module was derived from 2.2, and 2.2 w
 The number of visits left after each step is reported (rounded).
 
 ## 4. Inputs
-**Used, main analysis**
+**Candidates**: everything a feldsher can know without a laboratory **and** that MIMIC has. Section 8 says how the final list is chosen.
 
 | Input | Source | Form |
 |---|---|---|
-| Six network outputs | first ECG, **photo format** (2.5 s per lead plus lead II) | log-odds |
+| Six network outputs, always used | first ECG, **photo format** (2.5 s per lead plus lead II) | log-odds |
 | Age, sex | `patients`, `edstays` | number, two groups |
 | Six symptoms: chest pain, breathlessness, fainting, palpitations, weakness or dizziness, pain equivalent (upper belly, arm, jaw) | `chiefcomplaint`, by local written rules | yes / no / not known |
-| Systolic and diastolic pressure, pulse, SpO2 | `triage` | number / not measured |
+| Blood pressure (two numbers), pulse, SpO2, breathing rate, temperature, pain from 0 to 10 | `triage` | number / not measured |
 
 **Not used, on purpose**
 
@@ -88,25 +88,60 @@ Robustness outcomes: first-listed code only; without I21.A; with unstable angina
 ## 7. Split
 By patient: 70 % train, 15 % validation (regularisation strength, alert thresholds), 15 % test (opened once).
 
-## 8. Models
-All are L2-regularised logistic regressions (about 30 numbers, no interaction), except the last.
+## 8. Pipeline and choice of the fields
+
+| Step | What is done | On which patients | Command |
+|---|---|---|---|
+| Data checks and exploration | missing and impossible values, ranges (5-95 %, never minimum or maximum), symptoms, infarction by age and sex, time of the ECG | train | `fusion.explore` |
+| Units and outliers | impossible values become "not measured"; temperatures of 86-110 read as Fahrenheit; diastolic at or above systolic: both dropped; the rest is held within 4 scales, so that one wrong number cannot decide | fixed rules | `fusion.cohort` |
+| Missing values | never guessed: neutral value plus an "unknown" flag, and random gaps added in training | fixed rules | `model.py` |
+| Complaints to symptoms | local written rules; 300 complaints read by the maintainer alone; the rules may be corrected **before** `fusion.select`, and each correction is noted under Deviations | train | `fusion.explore --complaints` |
+| Choice of the fields | below | train | `fusion.select` |
+| Tuning, alert thresholds, study of errors | L2 strength, number of trees | validation | `fusion.study fit` |
+| Final measures, calibration, error table | once | test | `fusion.study test` |
+
+**Choice of the fields.** The unit is a field of the form, not a column.
+1. **Knowledge first**: only the candidates of section 4.
+2. **By hand**: the short list = the app's quick form of [research 17](../../docs/research/17-clinical-risk-fusion.md) (age, sex, chest pain, breathlessness, fainting, palpitations,
+   weakness or dizziness; 13 s).
+3. **By the data**: L1 logistic regression. The ECG outputs are nearly free of the penalty, so a field survives only for what it adds to the ECG. The penalty is the strongest one within one standard
+   error of the best in 5-fold cross-validation by patient. A field is kept if it survives in **at least 80 % of 100 random halves of the patients**.
+   (Halves, not bootstrap samples: on four invented tables, bootstrap kept 6 useless fields and halves kept 1.)
+4. **Size of the form**: **14 seconds at most**, plus one for "none of these", using the seconds per field of research 17 (chest pain 3, age 4, blood pressure 6...). In practice 4 to 7 fields. The most stable enter first.
+   Seconds are estimates, and the time to *take* a blood pressure is not in them.
+5. **Which list wins**: the data-chosen list replaces the short list only if its log loss is better by more than one standard error, in 5 folds where the whole selection is
+   repeated without the patients used to judge it. Otherwise the short list stays.
+
+Elastic net is not used: its main advantage is with groups of similar inputs, and the only such group here (the two pressures) is already one field.
+All of this happens inside the training patients. Validation and test patients play no part in it.
+
+## 9. Models
+L2-regularised logistic regressions (20 to 40 numbers, no interaction), except the last two.
 
 | Name | Inputs |
 |---|---|
 | ECG alone | six network outputs, refitted to this outcome, so that a gain cannot come from recalibration only |
 | Age and sex alone | |
-| Clinical alone | age, sex, answers |
-| **Fusion** | everything |
+| Clinical alone | the chosen fields |
+| **Fusion** | six network outputs and the chosen fields |
+| Fusion, long form | six network outputs and all candidates: what would a longer form bring? |
+| Fusion, trees | same inputs as the fusion, gradient boosting: what do straight lines cost? |
 | Simple score | 0-6 points, nothing fitted: age 45+/65+, main symptom, ECG flags. In the spirit of HEAR but **not** HEAR |
 
 HEAR itself cannot be computed: risk factors and the quality of the pain are missing.
+
+The trees are a **check, not a candidate**. If they beat the fusion by 0.02 of AUROC or more, interval above 0, straight lines cost something real: the next plan would add a few bends
+(slow *and* fast pulse, low pressure) and test them on new patients. The product does not switch to trees because of this study.
 
 **Alert policies.** The fusion may only add alerts: `alert = ECG flag OR fusion above its threshold`. The ECG flag is the network's MI output
 above its present threshold. The fusion threshold is set on validation so that it adds **at most 5 alerts per 100 visits**. Because adding alerts always
 raises sensitivity, the fair opponent is the ECG alone allowed the **same number of extra alerts**.
 
-## 9. Measures
-AUROC of each model and paired differences; sensitivity and alert rate of each policy; calibration (observed/expected, slope).
+## 10. Measures
+AUROC of each model and paired differences; sensitivity and alert rate of each policy; calibration (observed/expected, slope,
+predicted against observed in five groups of risk). If the slope is outside 0.8-1.25, the score may be used to order patients only.
+**Error analysis**: who is missed and who is alerted for nothing, by sex, age, symptom, old-infarction code and ECG finding. Validation errors may be studied to improve the model before the
+test; test errors are only described.
 95 % intervals: 1000 bootstrap samples of whole patients. One main comparison (fusion against ECG alone); the rest is descriptive.
 
 Subgroups: **women under 50**, women 50 and over, men, **75 and over**, chest pain, no chest pain mentioned. The two in bold are watched: age and sex inside
@@ -116,7 +151,7 @@ because age and sex push young women down.
 Robustness: no vital signs; no SpO2 (altitude lowers it in Kyrgyzstan, Boston is at sea level); first visit only; complaints that give the
 answer away; other outcomes; complete 10 s ECG (`--format full`); simulated digitiser errors (`--format photo_noisy`).
 
-## 10. Decision rules
+## 11. Decision rules
 Applied by code (`verdict` in `study.py`), on the photo format.
 
 0. Fewer than 100 infarctions in the test group: **no conclusion**.
@@ -136,7 +171,7 @@ Applied by code (`verdict` in `study.py`), on the photo format.
 network brings nothing here; or the gain disappears without vital signs, which FAPs may not have. Then the product keeps the ECG network and the written rules, the
 fusion is not added, and the result is published in this file. No second attempt on the same test patients.
 
-## 11. What this study cannot show
+## 12. What this study cannot show
 - **PTB-XL to MIMIC.** The network learned from German ECGs of 1989-1996 read by cardiologists; here it meets other machines, filters and patients, and another
   target (a discharge code, not an ECG pattern). A drop of its AUROC is expected and is itself a useful result.
 - **Boston to a Kyrgyz village.** Other frequency of infarction, ages, altitude, delays and treatment. Percentages will not carry over: only an order of cases might,
@@ -146,13 +181,13 @@ fusion is not added, and the result is published in this file. No second attempt
 - **Digital signal to photo.** The photo format hides samples but the signal stays clean. `photo_noisy` imitates digitiser errors; only real photos can confirm.
 - **Infarction only.** The study says nothing on rhythm, where the written rules stay in charge.
 
-## 12. Comparison arm: one joint network with two outputs
-Added 2026-12-25 at the maintainer's request, also before any data. It is a **comparison, not the default**:
+## 13. Optional comparison arm: one joint network with two outputs
+Added 2026-12-25 at the maintainer's request, also before any data. It is one idea to compare, **optional and not the default**. The study is complete without it:
 [ADR 0008](../../docs/adr/0008-clinical-profile-fusion.md) accepts it only if it clearly beats the late fusion.
 
 **Network** (`joint.py`). ECG branch = the present network, starting from its weights. Patient branch = two small layers on the same answers and
 "unknown" flags as the late fusion. They are joined just before the last layer. Two outputs: the six ECG patterns, and acute infarction.
-The patterns are read from the ECG features **before** the join, so that age and sex cannot change them (section 9 gives the reason).
+The patterns are read from the ECG features **before** the join, so that age and sex cannot change them (section 10 gives the reason).
 
 **Training.** Same visits, split, first ECG, photo format and outcome. MIMIC has no labels of the PTB-XL kind and PTB-XL has no outcome, so batches mix both sources
 and each row trains the output it knows; without PTB-XL the network would forget the patterns. PTB-XL folds 1-8 only. Answers are removed at random, as in 6.

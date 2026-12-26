@@ -11,7 +11,7 @@ flowchart LR
     photo[Photo of the paper ECG] --> dig[Digitiser] --> sig[12-lead signal]
     sig --> rules[Rhythm rules<br/>ml/ecg_rules]
     sig --> net[ECG network<br/>ml/classify, unchanged]
-    form[Patient answers<br/>age, sex, symptoms,<br/>blood pressure, pulse, SpO2<br/>yes / no / not known] --> written[Symptom-and-ECG rules<br/>ADR 0008, drafts, not built]
+    form[Patient answers<br/>age, sex, symptoms, perhaps<br/>blood pressure, pulse, SpO2<br/>yes / no / not known] --> written[Symptom-and-ECG rules<br/>ADR 0008, drafts, not built]
     form --> fusion[Late fusion<br/>ml/fusion<br/>small logistic regression]
     net -- 6 outputs --> fusion
     net -- findings --> written
@@ -24,9 +24,33 @@ flowchart LR
 Solid lines into the last step exist today; dotted lines do not. A photo that cannot be read stays grey. For this study MIMIC replaces the first two
 boxes: its digital ECG is reduced to what a photographed page would show.
 
+## How one training row is built
+MIMIC is a set of tables from one Boston hospital. The ECGs are in it too, as a separate module, and **the same patient has the same number everywhere**. So each row joins, for one real person
+on one day, the ECG, the answers and what the doctors concluded.
+
+| Time order | What | Table | Joined by | Becomes |
+|---|---|---|---|---|
+| 1. arrival | visit, sex | `ed/edstays` | - (one row per visit, `stay_id`) | the row itself |
+| 1. arrival | age | `hosp/patients` | `subject_id` (patient) | input |
+| 2. first minutes | complaint, blood pressure, pulse, SpO2... | `ed/triage` | `stay_id` (visit) | inputs |
+| 3. -30 to +90 min | first ECG | `ecg/record_list` + signal | `subject_id` **and time**: the ECG has no visit number | our network turns it into six inputs |
+| 4. after the visit | diagnosis codes | `ed/diagnosis` | `stay_id` | **label** |
+| 5. after the hospital stay | diagnosis codes | `hosp/diagnoses_icd` | `hadm_id` (admission) | **label** |
+
+An invented row:
+
+| age | sex | chest pain | sbp | pulse | p_MI | p_AFIB | ... | **ami** |
+|---|---|---|---|---|---|---|---|---|
+| 67 | female | yes | not measured | 96 | 0.41 | 0.02 | ... | **1** |
+
+- **Label**: 1 if the doctors coded an acute infarction for that visit or the stay that followed, 0 if not. The label is not an urgency colour: MIMIC has none that fits our use.
+- Steps 1-3 may be inputs, steps 4-5 never: they are the future at the moment of the ECG.
+- **Two trainings, two data sets.** The ECG network learned ECG patterns on PTB-XL (ECGs, no symptoms) and does not change. The small model learns on MIMIC how much weight to give to each
+  network output and each answer. PTB-XL patients and MIMIC patients are never mixed in one row.
+
 ## Before you start: privacy
 - Keep MIMIC **outside** this repository and outside synchronised folders (OneDrive, Dropbox). The scripts refuse any folder inside a git tree.
-- **Run the scripts yourself, in a terminal that no AI assistant can read.** Do not open the tables, `cohort.csv`, `ecg_*.csv` or notebooks on them with an
+- **Run the scripts yourself, in a terminal that no AI assistant can read.** Do not open the tables, `cohort.csv`, `ecg_*.csv`, `PRIVATE_complaints.csv` or notebooks on them with an
   assistant active. No assistant session should have the MIMIC folder in its reach.
 - The scripts print rounded counts, hide counts under 10, and hide the text of unexpected errors. Read the output yourself before sharing it.
 
@@ -44,7 +68,9 @@ MIMIC_DIR/                      e.g. E:/mimic, not in a git repository
 $env:MIMIC_DIR = "E:/mimic"                  (PowerShell)
 python -m fusion.cohort                      study table, and the list of ECG files to fetch
 curl.exe --create-dirs --fail --remove-on-error --output-dir E:/mimic/ecg -K E:/mimic/fusion_out/ecg_files.txt
+python -m fusion.explore --complaints        data checks, and a private sample of complaints to read alone
 python -m fusion.ecg                         network outputs, resumable
+python -m fusion.select                      which fields the form needs (training patients)
 python -m fusion.study fit                   train and validation patients
 python -m fusion.study test                  test patients, once
 ```
@@ -66,9 +92,11 @@ then the commands above with `MIMIC_DIR` set to that folder, without the `curl` 
 | `complaint.py` | complaint text to yes / no / not known, local rules |
 | `cohort.py` | visits, first ECG, outcome, split |
 | `ecg.py` | WFDB record to network input to six outputs |
-| `model.py` | inputs, logistic regressions, "raise only" policy |
-| `study.py` | fit, single test, subgroups, decision rules |
-| `joint.py` | comparison arm: one network, two outputs (model and loss only, not trained; STUDY.md section 12) |
+| `explore.py` | missing and impossible values, ranges, symptoms (training patients, aggregates) |
+| `select.py` | choice of the fields, inside the training patients |
+| `model.py` | inputs, logistic regressions, gradient-boosting check, "raise only" policy |
+| `study.py` | fit, single test, calibration, errors, subgroups, decision rules |
+| `joint.py` | optional comparison arm: one network, two outputs (model and loss only, not trained; STUDY.md section 13) |
 | `synthetic.py` | invented data |
 
 ## Limits
