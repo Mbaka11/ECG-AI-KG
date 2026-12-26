@@ -1,8 +1,10 @@
 """Find the ECG grid in a phone photo and rectify it to a flat, upright page (no background).
 
-Steps: paper mask (bright sheet on a darker background) -> grid area inside it (fine-line texture,
+First method: paper mask (bright sheet on a darker background) -> grid area inside it (fine-line texture,
 so it also works on black-and-white pages) -> beyond a hard shadow if there is one -> four fitted
-sides -> perspective warp.
+sides -> perspective warp. On a light table there is no "darker background": when the sides found are not
+credible (`_credible`), `grid_lattice` looks for the grid lines themselves instead. No answer is better than
+a wrong one.
 
 A sheet found this way can still be upside down. `upright_from_qr` fixes that for our printed test
 pages only: real ECG strips have no QR code, so the app needs another cue (EXIF, lead labels).
@@ -14,6 +16,8 @@ from __future__ import annotations
 
 import cv2
 import numpy as np
+
+from digitise.grid_lattice import find_lattice
 
 PAGE_W, PAGE_H = 2200, 1700  # size the digitiser weights were trained on
 DETECT_W = 2000
@@ -159,14 +163,66 @@ def _goes_on(raw: np.ndarray, texture: np.ndarray, blank: float, q: np.ndarray) 
     return best
 
 
+def _credible(texture: np.ndarray, q: np.ndarray) -> bool:
+    """Is there grid just inside the four sides, all along, and a blank band just outside?
+
+    On dark tables: inside 0.94 or more, outside 0.99 or more of each side (50 photos).
+    """
+    h, w = texture.shape
+    q = _order(np.asarray(q, np.float32))
+    middle = q.mean(0) + 0.7 * (q - q.mean(0))
+    core = cv2.fillConvexPoly(np.zeros((h, w), np.uint8), np.round(middle).astype(np.int32), 1) > 0
+    if not core.any():
+        return False
+    blank = 0.45 * float(np.median(texture[core]))
+    t = np.linspace(0.03, 0.97, 80)[:, None]
+    for i in range(4):
+        a, d = q[i], q[(i + 1) % 4] - q[i]
+        out = np.array([d[1], -d[0]]) / (np.linalg.norm(d) + 1e-9)
+
+        def band(first: int, last: int) -> np.ndarray:
+            x, y = np.round(a + t * d + np.arange(first, last)[:, None, None] * out).astype(int).transpose(2, 0, 1)
+            ok = (x >= 0) & (y >= 0) & (x < w) & (y < h)
+            return np.where(ok, texture[y.clip(0, h - 1), x.clip(0, w - 1)], 0)
+
+        inside = band(-41, -11).mean(0) > blank
+        outside = cv2.blur(band(8, 48).astype(np.float32), (1, 8))[4:-4].min(0) < blank
+        if inside.mean() < 0.85 or outside.mean() < 0.9:
+            return False
+    return True
+
+
 def find_grid(bgr: np.ndarray) -> tuple[np.ndarray | None, str]:
     """Corners of the grid area (photo pixels, clockwise from top-left) and how they were found.
 
-    No corners when the grid clearly goes on beyond the area found: a part of a page looks like a
-    page, but its time axis and its leads would be wrong.
+    "grid": bright sheet on a darker table. "grid lines": from the lines themselves, any table.
+    No corners when neither gives four credible sides, or when the grid clearly goes on beyond the area
+    found: a part of a page looks like a page, but its time axis and its leads would be wrong.
     """
     s = DETECT_W / max(bgr.shape[:2])
     im = cv2.resize(bgr, None, fx=s, fy=s, interpolation=cv2.INTER_AREA)
+    raw = cv2.cvtColor(im, cv2.COLOR_BGR2GRAY).astype(np.float32)
+    # Grid = dense fine lines: local high-pass energy relative to local brightness.
+    hp = np.abs(raw - cv2.GaussianBlur(raw, (0, 0), 3)) / (cv2.GaussianBlur(raw, (0, 0), 8) + 1)
+    texture = cv2.blur(np.minimum(hp, 0.06), (13, 13))
+    q, how = _on_darker_table(im, raw, hp, texture)
+    if q is not None and _credible(texture, q):
+        return q / s, how
+    lines = find_lattice(im)
+    if lines is None:
+        return None, how if q is None else "no credible sides"
+    page = _order(lines.quad)
+    if q is not None and np.linalg.norm(_order(q) - page, axis=1).max() < 0.01 * DETECT_W:
+        return q / s, how  # both agree
+    inside = cv2.fillConvexPoly(np.zeros(raw.shape, np.uint8), np.round(page).astype(np.int32), 1) > 0
+    if _goes_on(raw, texture, 0.45 * float(np.median(texture[inside])), page) > GOES_ON:
+        return None, "only a part of the grid"
+    return page / s, "grid lines"
+
+
+def _on_darker_table(im: np.ndarray, raw: np.ndarray, hp: np.ndarray,
+                     everywhere: np.ndarray) -> tuple[np.ndarray | None, str]:
+    """First method, in pixels of the reduced photo `im`."""
     g = cv2.GaussianBlur(cv2.cvtColor(im, cv2.COLOR_BGR2GRAY), (5, 5), 0)
     _, m = cv2.threshold(g, 0, 1, cv2.THRESH_OTSU)
     paper = _largest(cv2.morphologyEx(m, cv2.MORPH_OPEN, np.ones((9, 9))))
@@ -175,11 +231,7 @@ def find_grid(bgr: np.ndarray) -> tuple[np.ndarray | None, str]:
     filled = cv2.morphologyEx(paper.astype(np.uint8), cv2.MORPH_CLOSE, np.ones((41, 41)))
     inner = cv2.erode(filled, np.ones((9, 9))) > 0
 
-    # Grid = dense fine lines: local high-pass energy relative to local brightness.
-    raw = cv2.cvtColor(im, cv2.COLOR_BGR2GRAY).astype(np.float32)
-    hp = np.abs(raw - cv2.GaussianBlur(raw, (0, 0), 3)) / (cv2.GaussianBlur(raw, (0, 0), 8) + 1)
-    everywhere = cv2.blur(np.minimum(hp, 0.06), (13, 13))
-    hp[~inner] = 0
+    hp = np.where(inner, hp, 0)
     tex = cv2.blur(np.minimum(hp, 0.06), (13, 13))
     # The blank margin is far below the typical grid texture, even where flash or blur fades the grid.
     core = cv2.erode(filled, np.ones((201, 201))) > 0
@@ -189,9 +241,9 @@ def find_grid(bgr: np.ndarray) -> tuple[np.ndarray | None, str]:
     if q is None and grid.sum() > 0.45 * paper.sum():
         q = _quad(grid)
     if q is not None:
-        return (None, "only a part of the grid") if _goes_on(raw, everywhere, 0.45 * level, q) > GOES_ON else (q / s, "grid")
+        return (None, "only a part of the grid") if _goes_on(raw, everywhere, 0.45 * level, q) > GOES_ON else (q, "grid")
     q = _quad(paper)
-    return (None, "no outline") if q is None else (q / s, "paper")
+    return (None, "no outline") if q is None else (q, "paper")
 
 
 def rectify(bgr: np.ndarray, quad: np.ndarray) -> np.ndarray:
