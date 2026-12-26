@@ -39,22 +39,24 @@ def bradycardia(r: Rhythm) -> RuleResult:
 
 
 def irregular_af(r: Rhythm) -> RuleResult:
-    th = dict(rr_cv=T.AF_RR_CV, rmssd_ratio=T.AF_RMSSD_RATIO, min_beats=T.AF_MIN_BEATS, rapid_bpm=T.AF_RAPID_BPM)
+    th = dict(rr_cv=T.AF_RR_CV, rmssd_ratio=T.AF_RMSSD_RATIO, min_beats=T.AF_MIN_BEATS_YELLOW, rapid_bpm=T.AF_RAPID_BPM)
     src = f"PENDING_REVIEW (irregularity cut-offs uncited); urgency draft from {_R01} s2.2, s3"
     # Dropping a false beat must never switch this rule off, so its minimum counts the beats found
     # before the drop: the same strips are evaluated as without it.
-    if r.rr_cv is None or r.rmssd_ratio is None or max(len(r.peaks), r.n_detected) < T.AF_MIN_BEATS:
+    n = max(len(r.peaks), r.n_detected)
+    if r.rr_cv is None or r.rmssd_ratio is None or n < T.AF_MIN_BEATS_YELLOW:
         return RuleResult("irregular_af", False, "Not evaluated: too few beats", Urgency.GREEN,
                           dict(n_beats=len(r.peaks)), th, src)
     hit = r.rr_cv > T.AF_RR_CV and r.rmssd_ratio > T.AF_RMSSD_RATIO
     urg = Urgency.GREEN
     if hit:
         wide_fast = (r.hr_bpm or 0) > T.AF_RAPID_BPM and r.qrs_ms is not None and r.qrs_ms >= T.WIDE_QRS_MS
-        urg = Urgency.RED if wide_fast else Urgency.YELLOW
+        # Few beats: enough to ask for a check, not enough to call an emergency.
+        urg = Urgency.RED if wide_fast and n >= T.AF_MIN_BEATS else Urgency.YELLOW
     return RuleResult(
         "irregular_af", hit,
         "Irregular rhythm - possible AF (suspected, needs clinician confirmation)" if hit else "RR intervals regular enough",
-        urg, dict(rr_cv=r.rr_cv, rmssd_ratio=r.rmssd_ratio, hr_bpm=r.hr_bpm, qrs_ms=r.qrs_ms), th, src)
+        urg, dict(rr_cv=r.rr_cv, rmssd_ratio=r.rmssd_ratio, hr_bpm=r.hr_bpm, qrs_ms=r.qrs_ms, n_beats=len(r.peaks)), th, src)
 
 
 def fast_wide_vt(r: Rhythm) -> RuleResult:

@@ -165,3 +165,23 @@ def test_dropping_a_beat_never_switches_the_irregularity_rule_off():
     a = assess(slow_with_ripple(rr, at=0.5 + 1.8 + 1.1 + 1.05), S.FS)
     assert len(a.rhythm.peaks) == 7 and a.rhythm.n_detected == 8
     assert "irregular_af" in names(a) and a.urgency == Urgency.YELLOW
+
+
+# --- slow and irregular: fewer than AF_MIN_BEATS beats ------------------------------------------
+@pytest.mark.parametrize("rr", [[1.8, 1.1, 1.9, 1.1, 1.9, 1.1], [2.2, 1.4, 2.4, 1.5], [2.6, 1.6, 2.6]])
+def test_slow_irregular_strip_is_yellow(rr):
+    a = assess(S.from_rr(np.asarray(rr)), S.FS)
+    assert len(a.rhythm.peaks) == a.rhythm.n_detected == len(rr) + 1 < T.AF_MIN_BEATS
+    assert "irregular_af" in names(a) and a.urgency == Urgency.YELLOW
+
+
+def test_slow_regular_strip_stays_green():
+    a = assess(S.sinus(43, duration=10), S.FS)
+    assert len(a.rhythm.peaks) < T.AF_MIN_BEATS
+    assert "irregular_af" not in names(a) and a.urgency == Urgency.GREEN
+
+
+@pytest.mark.parametrize("n, urgency", [(7, Urgency.YELLOW), (8, Urgency.RED)])
+def test_few_beats_are_never_red_for_irregularity(n, urgency):
+    r = Rhythm(S.FS, np.arange(n), np.ones(n - 1), hr_bpm=130.0, rr_cv=0.3, rmssd_ratio=0.3, qrs_ms=150.0, n_detected=n)
+    assert rules.irregular_af(r).urgency == urgency
