@@ -3,7 +3,7 @@
 First method: paper mask (bright sheet on a darker background) -> grid area inside it (fine-line texture,
 so it also works on black-and-white pages) -> beyond a hard shadow if there is one -> four fitted
 sides -> perspective warp. On a light table there is no "darker background": when the sides found are not
-credible (`_credible`), `grid_lattice` looks for the grid lines themselves instead. No answer is better than
+credible (`_sides`), `grid_lattice` looks for the grid lines themselves instead. No answer is better than
 a wrong one.
 
 A sheet found this way can still be upside down. `upright_from_qr` fixes that for our printed test
@@ -163,21 +163,22 @@ def _goes_on(raw: np.ndarray, texture: np.ndarray, blank: float, q: np.ndarray) 
     return best
 
 
-def _credible(texture: np.ndarray, q: np.ndarray) -> bool:
-    """Is there grid just inside the four sides, all along, and a blank band just outside?
+def _sides(texture: np.ndarray, q: np.ndarray) -> tuple[float, float]:
+    """Share (0-1) of the worst side with grid just inside it, and with a blank band just outside it.
 
-    On dark tables: inside 0.94 or more, outside 0.93 or more of each side (50 photos).
+    On dark tables: inside 0.94 or more, outside 0.93 or more (50 photos).
     """
     h, w = texture.shape
     q = np.asarray(q, np.float32)
     if not np.abs(q).max() < 4 * max(h, w):  # two almost parallel sides, or not a number
-        return False
+        return 0.0, 0.0
     q = _order(q)
     middle = q.mean(0) + 0.7 * (q - q.mean(0))
     core = cv2.fillConvexPoly(np.zeros((h, w), np.uint8), np.round(middle).astype(np.int32), 1) > 0
     if not core.any():
-        return False
+        return 0.0, 0.0
     blank = 0.45 * float(np.median(texture[core]))
+    worst_in = worst_out = 1.0
     t = np.linspace(0.03, 0.97, 80)[:, None]
     for i in range(4):
         a, d = q[i], q[(i + 1) % 4] - q[i]
@@ -190,9 +191,20 @@ def _credible(texture: np.ndarray, q: np.ndarray) -> bool:
 
         inside = np.median(band(-41, -11), 0) > blank  # median: the edge of the paper is not a grid
         outside = cv2.blur(band(8, 28).astype(np.float32), (1, 8))[4:-4].min(0) < blank
-        if inside.mean() < 0.85 or outside.mean() < 0.9:
-            return False
-    return True
+        worst_in, worst_out = min(worst_in, float(inside.mean())), min(worst_out, float(outside.mean()))
+    return worst_in, worst_out
+
+
+def _table_is_dark(raw: np.ndarray, q: np.ndarray) -> bool:
+    """Is most of what surrounds the page far darker than the page?"""
+    def fill(k: float) -> np.ndarray:
+        c = q.mean(0)
+        return cv2.fillConvexPoly(np.zeros(raw.shape, np.uint8), np.round(c + k * (q - c)).astype(np.int32), 1) > 0
+
+    page, around = fill(1.0), ~fill(1.35)
+    if not page.any() or around.mean() < 0.02:
+        return False
+    return bool(np.percentile(raw[around], 75) < 0.4 * np.median(raw[page]))
 
 
 def find_grid(bgr: np.ndarray) -> tuple[np.ndarray | None, str]:
@@ -209,10 +221,13 @@ def find_grid(bgr: np.ndarray) -> tuple[np.ndarray | None, str]:
     hp = np.abs(raw - cv2.GaussianBlur(raw, (0, 0), 3)) / (cv2.GaussianBlur(raw, (0, 0), 8) + 1)
     texture = cv2.blur(np.minimum(hp, 0.06), (13, 13))
     q, how = _on_darker_table(im, raw, hp, texture)
-    if q is not None and _credible(texture, q):
+    inside, outside = (0.0, 0.0) if q is None else _sides(texture, q)
+    if inside > 0.85 and outside > 0.9:
         return q / s, how
     lines = find_lattice(im)
     if lines is None:
+        if inside > 0.3 and outside > 0.9 and _table_is_dark(raw, q):
+            return q / s, how  # a folded sheet on a dark table: sides are not straight, the quality check says so
         return None, how if q is None else "no credible sides"
     page = _order(lines.quad)
     if q is not None and np.linalg.norm(_order(q) - page, axis=1).max() < 0.01 * DETECT_W:
