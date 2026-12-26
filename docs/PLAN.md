@@ -246,6 +246,7 @@ the cardiologist, decision on whether quality is sufficient to build the app.
   Kyrgyz UI is a machine draft pending native medical review
   ([`translation/KY_REVIEW.md`](translation/KY_REVIEW.md)).
 - 4.3 Offline mode: on-device model, sync when online.
+- 4.3a Phone tests before offline mode: web demo, then native app ([research 20](research/20-phone-testing-and-release.md), [ADR 0010](adr/0010-phone-distribution.md), proposed).
 - 4.4 Admin panel (in MVP scope): dashboard, facilities/users, de-identified export,
   cardiologist review flags.
 - 4.5 Security: TLS, RBAC, 2FA for admins, retention rules.
