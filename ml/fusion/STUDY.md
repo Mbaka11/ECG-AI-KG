@@ -82,7 +82,7 @@ Robustness outcomes: first-listed code only; without I21.A; with unstable angina
 | Later ECG, after the diagnosis or the stent | first ECG in the window only |
 | **"Missing" that means "too ill to be measured"** in Boston, but "no cuff" in a village | every training visit is also shown with answers removed at random |
 | Complaint does not mention a symptom | "not known", never "no". Real "no" answers are rare in MIMIC, so their weight will be poorly learned |
-| Network trained on the test patients | impossible: PTB-XL is another hospital, and nothing is retrained |
+| Network trained on the test patients | the present network learned from PTB-XL, another hospital. **If a network pre-trained on MIMIC-IV-ECG is used instead, the validation and test patients of this study (`split_of`) must be left out of its pre-training** |
 | Choosing after looking | constants are in the code before the data; `study.py test` refuses to run twice |
 
 ## 7. Split
