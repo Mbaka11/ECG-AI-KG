@@ -89,6 +89,8 @@ def create_app(network=None, quality=None, access: Access | None = None) -> Fast
     app = FastAPI(title="ECG-AI KG local analysis server", version=__version__, lifespan=lifespan,
                   docs_url=None, redoc_url=None,  # both pages load scripts from the internet
                   openapi_url=None if access else "/openapi.json",
+                  # FastAPI could report addresses and paths of visitors to a collector named in the environment.
+                  telemetry=dict.fromkeys(("tracing", "metrics", "logs", "auto_configure"), False) if access else None,
                   description="Proof of concept. Decision support only, not a diagnosis.")
     app.add_middleware(BodyLimit, limit=settings.MAX_BODY_BYTES)
     if access:
