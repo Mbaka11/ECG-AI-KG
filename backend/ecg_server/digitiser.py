@@ -32,16 +32,20 @@ class Reading:
 
 
 class NetworkProcess:
-    version = VERSION
+    version, source = VERSION, "real"
 
     def __init__(self, python: Path = settings.WORKER_PYTHON, extra_path: tuple[str, ...] = (),
-                 weights: Path | None = settings.WEIGHTS):
-        self._python, self._weights = Path(python), weights
+                 weights: Path | None = settings.WEIGHTS, replay: Path | None = None):
+        self._python, self._weights, self._args = Path(python), weights, []
         self._env = {**os.environ, "PYTHONPATH": os.pathsep.join([*extra_path, str(settings.ML_DIR), str(settings.REPO / "backend"),
                                                                       os.environ.get("PYTHONPATH", "")]),
                      "PYTHONDONTWRITEBYTECODE": "1", "PYTHONUNBUFFERED": "1",
                      "ECG_DIGITISER_DIR": str(settings.DIGITISER_DIR),
                      "ECG_CLASSIFIER_DIR": str(settings.CLASSIFIER_DIR)}
+        if replay is not None:  # test mode, see replay.py: no digitiser weights and no GPU, whatever happens
+            self._weights, self._args = None, ["--replay", str(Path(replay).resolve())]
+            self._env["CUDA_VISIBLE_DEVICES"] = "-1"  # an empty value is ignored on Windows
+            self.source, self.version = "replay", f"REPLAY of saved outputs, {VERSION}"
         self._proc: subprocess.Popen | None = None
         self._lock = threading.Lock()  # one job at a time on the GPU
         self._stopping = False
@@ -62,7 +66,7 @@ class NetworkProcess:
                     self._fail(f"{what} not found. Set ECG_DATA_DIR to the data/ folder of the main checkout.")
                     return
             try:
-                self._proc = subprocess.Popen([str(self._python), "-m", "ecg_server.worker"],
+                self._proc = subprocess.Popen([str(self._python), "-m", "ecg_server.worker", *self._args],
                                               stdin=subprocess.PIPE, stdout=subprocess.PIPE, env=self._env)
                 hello = self._timed(lambda p: frames.read(p.stdout)[0], settings.START_TIMEOUT_S)
             except Exception as e:  # noqa: BLE001

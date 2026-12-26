@@ -23,7 +23,7 @@ class AppLocalizationsKy extends AppLocalizations {
 
   @override
   String get welcomeBody =>
-      'Кагаз ЭКГны сүрөткө тартыңыз. Колдонмо абал канчалык шашылыш болушу мүмкүн экенин жана мындан ары эмне кылуу керегин көрсөтөт. Интернетсиз иштейт.';
+      'Кагаз ЭКГны сүрөткө тартыңыз. Колдонмо абал канчалык шашылыш болушу мүмкүн экенин жана мындан ары эмне кылуу керегин көрсөтөт. Сүрөттү ушул компьютердеги талдоо сервери окуйт; ансыз демо учурлар гана иштейт.';
 
   @override
   String get researchTitle => 'Изилдөө прототиби';
@@ -59,16 +59,6 @@ class AppLocalizationsKy extends AppLocalizations {
   @override
   String get noCases =>
       'Азырынча учурлар жок. Сиздин ЭКГлар ушул жерде пайда болот.';
-
-  @override
-  String get online => 'Интернет бар';
-
-  @override
-  String get offline => 'Интернет жок';
-
-  @override
-  String get offlineHint =>
-      'Колдонмо интернетсиз да ошондой эле иштейт. Байланыш пайда болгондо учурлар жөнөтүлөт.';
 
   @override
   String get historyHint => 'Учурлар ушул телефондо сакталат (акыркы 50).';
@@ -162,8 +152,7 @@ class AppLocalizationsKy extends AppLocalizations {
       'Төрт чекит ЭКГ торчосунун бурчтарында турушу керек. Чекитти сүйрөңүз же аны басып, анан керектүү жерди басыңыз.';
 
   @override
-  String get cropStub =>
-      'Демо: колдонмо азырынча бурчтарды издебейт. Бул баштапкы абал гана.';
+  String get cropStub => 'Демо: бул барак тартылган, анын бурчтары белгилүү.';
 
   @override
   String get cropReset => 'Баштапкы абал';
@@ -303,13 +292,10 @@ class AppLocalizationsKy extends AppLocalizations {
       'Аты-жөнү жана номери керек эмес. Бейтаптын атын сүрөткө тартпаңыз.';
 
   @override
-  String get analyse => 'Талдоо';
-
-  @override
   String get analysing => 'Талдоо…';
 
   @override
-  String get onDevice => 'Телефондо, интернет керек эмес';
+  String get onDevice => 'Демо: талдоо жүргүзүлбөйт';
 
   @override
   String get procPhoto => 'Сүрөт түздөлүүдө';
@@ -337,13 +323,6 @@ class AppLocalizationsKy extends AppLocalizations {
 
   @override
   String get pdfFailed => 'PDF түзүлгөн жок. Кайра аракет кылыңыз.';
-
-  @override
-  String get usePhoneCamera => 'Телефондун камерасы';
-
-  @override
-  String get photoDemoNote =>
-      'Демо: бул сүрөт азырынча талданбайт. Жыйынтык төмөндө тандалган үлгү боюнча чыгат.';
 
   @override
   String get urgencyRed => 'Шашылыш — азыр аракет кылыңыз';
@@ -444,7 +423,7 @@ class AppLocalizationsKy extends AppLocalizations {
 
   @override
   String get dataText =>
-      'Ушул телефондо: акыркы 50 учурдун ЭКГ сүрөтү, жыйынтыгы, жаш тобу, жынысы жана симптомдору. Аты-жөнү жана документ номерлери сакталбайт. Учур телефондон сиз экспертке жөнөткөндө гана чыгат. Серверде сүрөттөр 30 күндөн кийин өчүрүлөт.';
+      'Ушул телефондо: акыркы 50 учурдун жыйынтыгы, II отведениеси, жаш тобу, жынысы жана симптомдору. Сүрөт сакталбайт. Аты-жөнү жана документ номерлери жок. Талдоо үчүн сүрөт ушул компьютердеги талдоо серверине жөнөтүлөт, ал аны сактабайт. Жашы, жынысы жана симптомдор жөнөтүлбөйт.';
 
   @override
   String get limitations => 'Чектөөлөр';
@@ -452,6 +431,202 @@ class AppLocalizationsKy extends AppLocalizations {
   @override
   String get limitationsText =>
       'Кыргызстандагы ЭКГ кагаздарында али текшерилген эмес. Шашылыш абалды байкабай калышы мүмкүн. Сүрөттүн сапаты жыйынтыкка таасир этет. Кыска лента боюнча ритм гана бааланат.';
+
+  @override
+  String get demoBanner => 'ДЕМО: ойдон чыгарылган учур, талдоо жок';
+
+  @override
+  String get demoTag => 'Демо үлгү';
+
+  @override
+  String get useDemo => 'Демо баракты ачуу';
+
+  @override
+  String get demoOnline => 'Демо: телефондо интернет бар деп эсептөө';
+
+  @override
+  String get testModeNote =>
+      'Сыноо режими: сервер мурда сакталган маалыматты кайтарат.';
+
+  @override
+  String get serverTitle => 'Талдоо сервери';
+
+  @override
+  String get serverAddress => 'Дареги';
+
+  @override
+  String get serverHint =>
+      'Ушул компьютердеги сервер гана: 127.0.0.1 же localhost, Android эмуляторунда 10.0.2.2.';
+
+  @override
+  String get serverNotAllowed => 'Бул дарекке уруксат жок. Мурдагысы калат.';
+
+  @override
+  String get serverCheck => 'Сактап, текшерүү';
+
+  @override
+  String get serverReady => 'Сервер даяр';
+
+  @override
+  String get serverTest => 'Сервер: сыноо режими';
+
+  @override
+  String get serverLoading => 'Сервер иштей баштады';
+
+  @override
+  String get serverFailed => 'Сервер: модель катасы';
+
+  @override
+  String get serverDown => 'Сервер жок';
+
+  @override
+  String get readingPhoto =>
+      'Сервер сүрөттү окуп жатат. Бир мүнөткө чейин созулушу мүмкүн.';
+
+  @override
+  String get cornersFound =>
+      'Бул бурчтарды сервер тапты. Туура эмес болсо гана жылдырыңыз.';
+
+  @override
+  String get cornersNotFound =>
+      'Сервер ЭКГ торчосун тапкан жок. Чекиттерди анын бурчтарына өзүңүз коюңуз же кайра тартыңыз.';
+
+  @override
+  String get tryAgain => 'Кайра аракет кылуу';
+
+  @override
+  String get failKept =>
+      'Азырынча жыйынтык жок. Сүрөт жана жоопторуңуз сакталды.';
+
+  @override
+  String get failUnreachable =>
+      'Талдоо сервери жооп бербей жатат. Аны компьютерде иштетип, кайра аракет кылыңыз.';
+
+  @override
+  String get failTimeout => 'Сервер өтө көпкө жооп берген жок.';
+
+  @override
+  String get failBusy =>
+      'Сервер башка сүрөттөр менен алек. Бир нече секунд күтүңүз.';
+
+  @override
+  String get failLoading =>
+      'Сервер дагы эле иштей баштап жатат. Бир мүнөт күтүңүз.';
+
+  @override
+  String get failModel =>
+      'Сервер моделди жүктөй алган жок. Компьютердеги сервер терезесин караңыз.';
+
+  @override
+  String get failBroken =>
+      'Сервердин жообу бузулган же толук эмес, ошондуктан көрсөтүлбөйт.';
+
+  @override
+  String get failPhoto => 'Бул файл окулбайт. JPEG же PNG сүрөттү тандаңыз.';
+
+  @override
+  String get failTooLarge =>
+      'Сүрөт өтө чоң: 20 МБ жана 60 мегапикселден ашпашы керек.';
+
+  @override
+  String get failCorners =>
+      'Сервер бул бурчтарды колдоно албайт. Артка кайтып, оңдоңуз.';
+
+  @override
+  String get failServer => 'Сервер ката жөнүндө билдирди.';
+
+  @override
+  String get failStep =>
+      'Сервердеги талдоонун бир бөлүгү аткарылган жок. Сүрөт жакшы болушу мүмкүн.';
+
+  @override
+  String get whyNoPage =>
+      'ЭКГ барагы табылган жок. Баракты толугу менен күңүрт фондо тартыңыз.';
+
+  @override
+  String get whyCutOff =>
+      'Барактын бир бөлүгү кадрга кирбей калды. Төрт бурчу тең көрүнсүн.';
+
+  @override
+  String get whyTooSmall => 'Барак сүрөттө өтө кичине. Жакыныраак келиңиз.';
+
+  @override
+  String get whyBlurry =>
+      'Сүрөт бүдөмүк. Телефонду кыймылдатпай, так көрүнгөнчө кармаңыз.';
+
+  @override
+  String get whyTooDark => 'Сүрөт өтө караңгы. Жарык кошуңуз.';
+
+  @override
+  String get whyGlare =>
+      'Кагаз жарыкты чагылдырып жатат. Вспышканы өчүрүңүз же бурчту өзгөртүңүз.';
+
+  @override
+  String get whyUnevenLight =>
+      'Баракка көлөкө түшүп турат. Жарык бирдей болсун.';
+
+  @override
+  String get whyUpsideDown => 'Барак тескери турат. Аны буруп, кайра тартыңыз.';
+
+  @override
+  String get whyLeadsMissing =>
+      'Айрым отведениелер окулган жок. Баракты түздөп, жакыныраактан тартыңыз.';
+
+  @override
+  String get whySignalImplausible =>
+      'Окулган сызык ЭКГга окшобойт. Бурчтарды текшериңиз же кайра тартыңыз.';
+
+  @override
+  String get whyUnsupportedLayout =>
+      'ЭКГ катарлары колдонмо күткөн жерде эмес. Баракты түздөп, бурчтарын текшериңиз. Колдонмо 4 отведениеден 3 катары жана ылдыйда II отведениеси бар барактарды окуйт.';
+
+  @override
+  String get whyOther => 'Сүрөт текшерүүдөн өткөн жок. Кайра тартыңыз.';
+
+  @override
+  String get alarmInPoorPhoto =>
+      'Колдонмо бул сүрөттөн шашылыш болушу мүмкүн болгон белгини тапты. Адегенде жыйынтыкты көрүп, анан кайра тартыңыз.';
+
+  @override
+  String get retakeToo =>
+      'Сүрөт начар окулат. Ушул жыйынтык боюнча аракет кылып, жаңы сүрөт да тартыңыз.';
+
+  @override
+  String get patternsUnavailable =>
+      'Инфаркттын жана башка белгилер текшерилген ЖОК: сервердин бул бөлүгү иштеген жок. Ритм гана текшерилди.';
+
+  @override
+  String get assumed => 'божомол, өлчөнгөн эмес';
+
+  @override
+  String get photoGood => 'окулат';
+
+  @override
+  String get photoPoor => 'начар окулат';
+
+  @override
+  String get realTrace => 'Сүрөттөн окулду. Кагаз менен салыштырыңыз.';
+
+  @override
+  String get noTrace =>
+      'II отведение окулган жок, ошондуктан сызык көрсөтүлбөйт.';
+
+  @override
+  String get showResult => 'Жыйынтыкты көрсөтүү';
+
+  @override
+  String get sendNotBuilt =>
+      'Колдонмо азырынча учурларды жөнөтө албайт, эч нерсе жөнөтүлгөн жок. PDFти сактап, көнүмүш жол менен жөнөтүңүз. Анда аты-жөнү жок.';
+
+  @override
+  String leadsRead(int n) {
+    return '12ден $n';
+  }
+
+  @override
+  String leadsNotRead(String list) {
+    return 'Окулган жок: $list';
+  }
 
   @override
   String bpm(int n) {

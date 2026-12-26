@@ -38,13 +38,14 @@ def urgency(photo, network=None, quality=None):
 def test_answer_has_exactly_the_fields_of_the_contract(photo):
     a = urgency(photo)
     assert set(a) == {"id", "api_version", "status", "urgency", "quality", "rhythm", "patterns", "patterns_status",
-                      "signals", "crop", "model_versions", "disclaimer", "timings_ms"}
+                      "signals", "crop", "failed_steps", "model_versions", "disclaimer", "timings_ms"}
     assert (a["api_version"], a["status"], a["urgency"]) == ("1", "done", "green")
     assert a["quality"] == {"verdict": "good", "reasons": [], "metrics": {}}
     assert a["rhythm"]["heart_rate_bpm"] == pytest.approx(75, abs=2)
     assert (a["patterns"], a["patterns_status"]) == ([], "unavailable")
     assert a["signals"]["fs"] == 500 and set(a["signals"]["leads"]) == set(LEADS)
     assert len(a["signals"]["leads"]["II"]) == 5000
+    assert a["failed_steps"] == []
     assert a["crop"]["method"] == "auto" and len(a["crop"]["corners"]) == 4
     assert set(a["model_versions"]) == {"digitiser", "rules", "classifier"}
     assert a["disclaimer"] == "Decision support only, not a diagnosis."
@@ -79,6 +80,28 @@ def test_slow_rate(photo):
 def test_every_failure_is_grey(photo, network, quality):
     a = urgency(photo, network, quality)
     assert a["urgency"] == "grey"
+
+
+@pytest.mark.parametrize("network,quality,step", [
+    (None, FixedQuality(photo=ValueError()), "photo_quality"),
+    (FakeNetwork(NetworkError("x")), None, "digitise"),
+    (None, FixedQuality(signal=ValueError()), "signal_quality"),
+    (FakeNetwork(patterns=RuntimeError()), None, "patterns"),
+])
+def test_a_crash_is_named(photo, network, quality, step):
+    """The app must not ask for a new photo when the server is the problem."""
+    a = urgency(photo, network, quality)
+    assert (a["failed_steps"], a["urgency"]) == ([step], "grey")
+
+
+def test_a_bad_photo_is_not_a_crash(photo):
+    assert urgency(photo, None, FixedQuality(photo="reject"))["failed_steps"] == []
+    assert urgency(photo, FakeNetwork(reading(only=LEADS[:8])))["failed_steps"] == []
+
+
+def test_a_crash_does_not_hide_an_alarm(photo):
+    a = urgency(photo, FakeNetwork(reading(35), patterns=RuntimeError()))
+    assert (a["urgency"], a["failed_steps"], a["patterns_status"]) == ("red", ["patterns"], "unavailable")
 
 
 def test_reject_stops_before_the_network(photo):

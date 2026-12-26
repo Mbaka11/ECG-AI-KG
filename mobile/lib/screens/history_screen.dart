@@ -69,6 +69,7 @@ class CaseRow extends ConsumerWidget {
       SyncState.localOnly => (Icons.phone_android, l.syncLocal),
     };
     final meta = [
+      if (c.isDemo) l.demoTag.toUpperCase(),
       if (showDay) dayLabel(l, lang, c.createdAt),
       DateFormat.Hm(lang).format(c.createdAt),
       if (c.sex != null) c.sex == 'f' ? l.sexF : l.sexM,

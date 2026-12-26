@@ -41,7 +41,7 @@ def leads(hr: float = 75, only: tuple[str, ...] = LEADS) -> dict[str, np.ndarray
 
 class FakeNetwork:
     """Stands in for NetworkProcess. `answers`: what each call to read_page returns (the last one repeats)."""
-    version, device, detail, gpu_mb, classifier_detail = "fake", "cpu", "", 0.0, "not installed"
+    version, source, device, detail, gpu_mb, classifier_detail = "fake", "real", "cpu", "", 0.0, "not installed"
 
     def __init__(self, *answers, patterns=None, state="ready"):
         self.answers = list(answers) or [Reading(leads(), page_mask())]

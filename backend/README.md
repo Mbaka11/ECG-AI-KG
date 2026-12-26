@@ -22,6 +22,21 @@ network is loaded. In a git worktree, `data/` is missing: add `ECG_DATA_DIR=<mai
 | `ECG_SERVER_PORT` | `8000` | The address stays `127.0.0.1` |
 | `ECG_DIGITISER_TIMEOUT` | `120` | Seconds for one network pass; raise it without a GPU |
 
+### Test mode without the GPU
+
+```bash
+uv run --project backend python backend/tools/make_demo_photos.py temp/demo   # synthetic photos, no patient
+uv run --project backend ecg-server --replay temp/demo                        # then send temp/demo/photos/*.jpg
+```
+
+`--replay FOLDER` replaces **only the digitiser network** with outputs saved earlier (`crop/*.png` with
+`sig/crop/*.npz`, as made by `ml/digitise/run_variants.py`; for our own test photos the folder is `data/photo_work`). The
+photo check, corners, orientation, signal check, rules, classifier (on the CPU) and final urgency are the real code. The
+page is recognised by its picture; a page that is not in the folder gives a grey answer with `failed_steps:
+["digitise"]`. After the corners are moved, the saved output of the same photo is returned, so the mode does not
+show the effect of the new corners on the reading. It can only be started with this option, never by an environment
+variable, and it shows in `/v1/health` (`"source": "replay"`), in every answer (`model_versions.digitiser`) and in the app.
+
 From the app: Flutter web on `localhost` is allowed (CORS); the Android emulator uses `http://10.0.2.2:8000`; a
 phone on USB uses `adb reverse tcp:8000 tcp:8000`.
 
@@ -41,6 +56,7 @@ photo -> decode + EXIF -> photo check -> grid corners -> flatten -> network -> w
 | `parts.py` | The one place that picks the real quality check and classifier, or the stand-ins |
 | `orientation.py` | Upside-down pages, without the QR code |
 | `digitiser.py`, `worker.py`, `frames.py` | The network, in its own process |
+| `replay.py` | Test mode: saved outputs instead of the network |
 
 **Two processes.** The network needs torch and nnU-Net, which already have their own environment. The server starts
 `worker.py` with that Python and talks to it over a pipe; its own environment stays small. The network is loaded once,
@@ -57,6 +73,8 @@ overall verdict is `retake`). Without a usable lead II there is no rhythm result
 **Final urgency.** No usable signal gives grey, always. Otherwise the highest of rhythm and patterns wins. Green must be
 earned: a photo or signal check that is not `good`, a missing lead or a failed step turns green into grey, but never
 hides a yellow or a red.
+
+A step that crashes is named in `failed_steps`, so that the app can tell a server problem from a bad photo.
 
 ## Plugging in the parts still being built
 

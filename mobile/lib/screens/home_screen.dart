@@ -8,6 +8,7 @@ import '../l10n/app_localizations.dart';
 import '../models/ecg_case.dart';
 import '../state/app_state.dart';
 import '../theme/tokens.dart';
+import '../widgets/analysis_widgets.dart';
 import '../widgets/common.dart';
 import 'capture_screens.dart' show pickPhoto;
 import 'history_screen.dart' show CaseRow;
@@ -32,7 +33,7 @@ class HomeScreen extends ConsumerWidget {
               const AppMark(size: 36),
               const SizedBox(width: Tokens.s3),
               Expanded(child: Text(settings.facility, style: AppType.strong)),
-              const ConnectivityChip(),
+              const Flexible(child: ServerChip()),
             ]),
             const SizedBox(height: Tokens.s3),
             _NewEcg(onTap: () {

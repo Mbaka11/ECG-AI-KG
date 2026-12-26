@@ -30,6 +30,19 @@ app read, pink grid for ECG paper, and red, amber, green and grey for a result o
 | ![](screens/en-04-camera-landscape.jpg) Camera, phone held sideways | ![](screens/ru-12-result-grey-small.jpg) RU, 360×640 dp, font 1.3 | |
 | ![](screens/en-09-result-red-long.jpg) Red, further down | ![](screens/en-10-result-amber-long.jpg) Amber, further down | ![](screens/en-12-result-grey-long.jpg) Grey, further down |
 
+### Real analysis (v0.2.0-poc, 2026-12-25)
+
+Same design, with answers of the local server in test mode. The photos are synthetic, made by
+`backend/tools/make_demo_photos.py`. The demo screens above are from before v0.2: they now also
+carry a "DEMO" strip, and the camera screen has a "Open a demo sheet" button.
+
+| | | |
+|---|---|---|
+| ![](screens/en-20-real-waiting.jpg) The server reads the photo | ![](screens/en-21-real-corners.jpg) Suggested corners | ![](screens/en-22-real-no-server.jpg) No server: no colour, no demo, try again |
+| ![](screens/en-23-real-check-poor.jpg) A lead is missing, and there is a finding | ![](screens/en-24-real-amber-poor.jpg) Result: both are said | ![](screens/en-25-real-red.jpg) Red: very slow rhythm |
+| ![](screens/en-26-real-green.jpg) Green | ![](screens/ru-24-real-amber-poor.jpg) RU | ![](screens/ky-24-real-amber-poor.jpg) KY draft |
+| ![](screens/en-27-demo-red.jpg) A demo result, marked as one | | |
+
 ## What was weak in v2, and what v3 does
 
 | Weakness in v2 | v3 |
@@ -67,8 +80,8 @@ Defects found on the way and fixed:
 | Folded paper is the main failure | First rule in the guide, question on the crop screen, and a verdict with the reason and Retake as the main button |
 
 A corner can be dragged, with a loupe because the finger hides it, or tapped and then placed with
-a second tap (WCAG 2.5.7). Crossed corners cannot be used. **Corner and fold detection is a
-stub**: see [`mobile/README.md`](../../mobile/README.md#replacing-the-corner-detection-stub).
+a second tap (WCAG 2.5.7). Crossed corners cannot be used. For a real photo the
+server suggests the corners: see [`mobile/README.md`](../../mobile/README.md#how-a-photo-is-analysed).
 
 ## Safety rules kept
 

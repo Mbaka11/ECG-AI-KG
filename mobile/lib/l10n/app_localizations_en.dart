@@ -23,7 +23,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get welcomeBody =>
-      'Take a photo of a paper ECG. The app shows how urgent it may be and what to do next. It works without internet.';
+      'Take a photo of a paper ECG. The app shows how urgent it may be and what to do next. An analysis server on this computer reads the photo; without it only the demo cases work.';
 
   @override
   String get researchTitle => 'Research prototype';
@@ -58,16 +58,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get noCases => 'No cases yet. Your ECGs will appear here.';
-
-  @override
-  String get online => 'Online';
-
-  @override
-  String get offline => 'Offline';
-
-  @override
-  String get offlineHint =>
-      'The app works the same without internet. Cases are sent when the phone is online.';
 
   @override
   String get historyHint => 'Cases are kept on this phone (last 50).';
@@ -163,7 +153,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get cropStub =>
-      'Demo: the app does not look for the corners yet. This is only a starting position.';
+      'Demo: this sheet is drawn, and its corners are already known.';
 
   @override
   String get cropReset => 'Reset';
@@ -303,13 +293,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'No name or ID is needed. Do not photograph the patient\'s name.';
 
   @override
-  String get analyse => 'Analyse';
-
-  @override
   String get analysing => 'Analysing…';
 
   @override
-  String get onDevice => 'On this phone, no internet needed';
+  String get onDevice => 'Demo: nothing is analysed';
 
   @override
   String get procPhoto => 'Straightening the photo';
@@ -337,13 +324,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pdfFailed => 'Could not create the PDF. Try again.';
-
-  @override
-  String get usePhoneCamera => 'Use phone camera';
-
-  @override
-  String get photoDemoNote =>
-      'Demo: this photo is not analysed yet. The result uses the sample strip chosen below.';
 
   @override
   String get urgencyRed => 'Urgent — act now';
@@ -444,7 +424,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get dataText =>
-      'On this phone: the ECG photo, the result, age group, sex and symptoms for the last 50 cases. No names or ID numbers. A case leaves the phone only when you send it to an expert. On the server, photos are deleted after 30 days.';
+      'On this phone: the result, lead II, age group, sex and symptoms for the last 50 cases. The photo is not kept. No names or ID numbers. For the analysis the photo goes to the analysis server on this computer, which does not keep it. Age, sex and symptoms are not sent.';
 
   @override
   String get limitations => 'Limitations';
@@ -452,6 +432,203 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get limitationsText =>
       'Not yet tested on Kyrgyz ECG paper. May miss emergencies. Photo quality affects the result. Short strips allow only rhythm assessment.';
+
+  @override
+  String get demoBanner => 'DEMO: invented case, no real analysis';
+
+  @override
+  String get demoTag => 'Demo';
+
+  @override
+  String get useDemo => 'Open a demo sheet';
+
+  @override
+  String get demoOnline => 'Demo: pretend that the phone is online';
+
+  @override
+  String get testModeNote =>
+      'Test mode: the server returns readings saved earlier.';
+
+  @override
+  String get serverTitle => 'Analysis server';
+
+  @override
+  String get serverAddress => 'Address';
+
+  @override
+  String get serverHint =>
+      'Only a server on this computer: 127.0.0.1 or localhost, and 10.0.2.2 in the Android emulator.';
+
+  @override
+  String get serverNotAllowed =>
+      'This address is not allowed. The old one stays.';
+
+  @override
+  String get serverCheck => 'Save and check';
+
+  @override
+  String get serverReady => 'Server ready';
+
+  @override
+  String get serverTest => 'Server: test mode';
+
+  @override
+  String get serverLoading => 'Server starting';
+
+  @override
+  String get serverFailed => 'Server: model error';
+
+  @override
+  String get serverDown => 'No server';
+
+  @override
+  String get readingPhoto =>
+      'The server is reading the photo. This can take a minute.';
+
+  @override
+  String get cornersFound =>
+      'The server found these corners. Move them only if they are wrong.';
+
+  @override
+  String get cornersNotFound =>
+      'The server did not find the ECG grid. Put the points on its corners yourself, or retake the photo.';
+
+  @override
+  String get tryAgain => 'Try again';
+
+  @override
+  String get failKept =>
+      'There is no result yet. The photo and your answers are kept.';
+
+  @override
+  String get failUnreachable =>
+      'The analysis server does not answer. Start it on the computer, then try again.';
+
+  @override
+  String get failTimeout => 'The server took too long to answer.';
+
+  @override
+  String get failBusy =>
+      'The server is busy with other photos. Wait a few seconds.';
+
+  @override
+  String get failLoading => 'The server is still starting. Wait a minute.';
+
+  @override
+  String get failModel =>
+      'The server could not load its model. Look at the server window on the computer.';
+
+  @override
+  String get failBroken =>
+      'The answer of the server is damaged or incomplete, so it is not shown.';
+
+  @override
+  String get failPhoto =>
+      'This file cannot be read. Choose a JPEG or PNG photo.';
+
+  @override
+  String get failTooLarge =>
+      'This photo is too large: 20 MB or 60 megapixels at most.';
+
+  @override
+  String get failCorners =>
+      'The server cannot use these corners. Go back and correct them.';
+
+  @override
+  String get failServer => 'The server reported an error.';
+
+  @override
+  String get failStep =>
+      'Part of the analysis failed on the server. The photo may be fine.';
+
+  @override
+  String get whyNoPage =>
+      'No ECG sheet was found. Put the whole sheet in the frame, on a dark background.';
+
+  @override
+  String get whyCutOff =>
+      'Part of the sheet is outside the photo. Keep all four corners in the frame.';
+
+  @override
+  String get whyTooSmall => 'The sheet is too small in the photo. Move closer.';
+
+  @override
+  String get whyBlurry =>
+      'The photo is blurred. Hold the phone still until it is in focus.';
+
+  @override
+  String get whyTooDark => 'The photo is too dark. Add light.';
+
+  @override
+  String get whyGlare =>
+      'The paper reflects light. Turn off the flash or change the angle.';
+
+  @override
+  String get whyUnevenLight =>
+      'A shadow covers part of the sheet. Use even light.';
+
+  @override
+  String get whyUpsideDown =>
+      'The sheet is upside down. Turn it, then retake the photo.';
+
+  @override
+  String get whyLeadsMissing =>
+      'Some leads could not be read. Flatten the sheet and take the photo from closer.';
+
+  @override
+  String get whySignalImplausible =>
+      'What was read does not look like an ECG trace. Check the corners, or retake the photo.';
+
+  @override
+  String get whyUnsupportedLayout =>
+      'The rows of the ECG are not where the app expects them. Flatten the sheet and check the corners. The app reads sheets with 3 rows of 4 leads and lead II below.';
+
+  @override
+  String get whyOther => 'The photo did not pass the check. Retake it.';
+
+  @override
+  String get alarmInPoorPhoto =>
+      'The app found something in this photo that may be urgent. Look at the result first, then retake the photo.';
+
+  @override
+  String get retakeToo =>
+      'The photo is hard to read. Act on this result, and also take a new photo.';
+
+  @override
+  String get patternsUnavailable =>
+      'Heart attack signs and other patterns were NOT checked: this part of the server did not work. Only the rhythm was checked.';
+
+  @override
+  String get assumed => 'assumed, not measured';
+
+  @override
+  String get photoGood => 'readable';
+
+  @override
+  String get photoPoor => 'hard to read';
+
+  @override
+  String get realTrace => 'Read from the photo. Compare it with the paper.';
+
+  @override
+  String get noTrace => 'Lead II was not read, so there is no trace to show.';
+
+  @override
+  String get showResult => 'Show the result';
+
+  @override
+  String get sendNotBuilt =>
+      'The app cannot send cases yet, and nothing was sent. Save the PDF and send it in your usual way. It holds no name.';
+
+  @override
+  String leadsRead(int n) {
+    return '$n of 12';
+  }
+
+  @override
+  String leadsNotRead(String list) {
+    return 'Not read: $list';
+  }
 
   @override
   String bpm(int n) {

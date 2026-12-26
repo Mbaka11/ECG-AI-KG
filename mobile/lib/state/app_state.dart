@@ -4,8 +4,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../capture/page_quad.dart';
 import '../data/demo_cases.dart';
+import '../data/real_case.dart';
 import '../models/ecg_case.dart';
+import '../server/analysis_answer.dart';
 import 'case_store.dart';
+
+/// Shown on results and in the PDF (D9).
+const appVersion = '0.2.0-poc';
+const protocolTextsDate = '2026-11-04';
 
 class Settings {
   const Settings({
@@ -58,27 +64,32 @@ class SettingsNotifier extends Notifier<Settings> {
 
 final settingsProvider = NotifierProvider<SettingsNotifier, Settings>(SettingsNotifier.new);
 
-/// The case being captured.
+/// The case being captured: a photo of the user, or a demo sheet that the user asked for. With
+/// neither there is nothing to analyse and the router goes back to the camera.
 class Draft {
   const Draft({
     this.scenario = Scenario.red,
+    this.demo = false,
     this.age,
     this.sex,
     this.symptoms = const {},
     this.photo,
     this.quad,
   });
+  /// The sample chosen in the demo menu. It means nothing unless [demo] is true.
   final Scenario scenario;
+  final bool demo;
   final int? age;
   final String? sex;
   final Set<Symptom> symptoms;
 
-  /// Photo picked from the camera or gallery. Kept in memory only; the
-  /// prototype does not analyse it (results come from [scenario]).
+  /// Photo from the camera or gallery, as the file was. Kept in memory only.
   final Uint8List? photo;
 
-  /// Corners of the ECG grid as confirmed by the user on the crop screen.
+  /// Corners of the ECG grid that the user placed. Null while the suggested ones stand.
   final PageQuad? quad;
+
+  bool get isEmpty => photo == null && !demo;
 }
 
 class DraftNotifier extends Notifier<Draft> {
@@ -87,6 +98,7 @@ class DraftNotifier extends Notifier<Draft> {
 
   void _set({
     Scenario? scenario,
+    bool? demo,
     int? Function()? age,
     String? Function()? sex,
     Set<Symptom>? symptoms,
@@ -95,6 +107,7 @@ class DraftNotifier extends Notifier<Draft> {
   }) =>
       state = Draft(
         scenario: scenario ?? state.scenario,
+        demo: demo ?? state.demo,
         age: age == null ? state.age : age(),
         sex: sex == null ? state.sex : sex(),
         symptoms: symptoms ?? state.symptoms,
@@ -106,13 +119,18 @@ class DraftNotifier extends Notifier<Draft> {
   void reset() => state = Draft(scenario: state.scenario);
 
   /// Same patient, new photo: keep age, sex and symptoms.
-  void retake() => _set(photo: () => null, quad: () => null);
+  void retake() => _set(demo: false, photo: () => null, quad: () => null);
 
   void setScenario(Scenario s) =>
-      // With a photo of the user the crop stays; with a demo photo it belongs to the old picture.
-      _set(scenario: s, quad: state.photo == null ? () => null : null);
-  void setPhoto(Uint8List? p) => _set(photo: () => p, quad: () => null);
-  void setQuad(PageQuad q) => _set(quad: () => q);
+      // The crop belongs to the picture of the old sample.
+      _set(scenario: s, quad: state.demo ? () => null : null);
+
+  /// A photo of the user: from here on nothing of the demo is used.
+  void setPhoto(Uint8List p) => _set(demo: false, photo: () => p, quad: () => null);
+
+  /// The only way into a demo, always by a button that says so.
+  void startDemo() => _set(demo: true, photo: () => null, quad: () => null);
+  void setQuad(PageQuad? q) => _set(quad: () => q);
   void setAge(int? a) => _set(age: () => a);
   void setSex(String? s) => _set(sex: () => s);
   void toggleSymptom(Symptom s) {
@@ -143,7 +161,9 @@ class CasesNotifier extends Notifier<List<EcgCase>> {
     _store.save(state);
   }
 
-  EcgCase addFromDraft(Draft d) {
+  /// A demo result. Refuses a draft with a photo: a failed analysis can never end here.
+  EcgCase addDemo(Draft d) {
+    if (!d.demo || d.photo != null) throw StateError('not a demo');
     final c = demoCase(d.scenario).copyWith(
           age: d.age,
           sex: d.sex,
@@ -155,7 +175,14 @@ class CasesNotifier extends Notifier<List<EcgCase>> {
     return c;
   }
 
-  /// Sent now, or queued until the phone is online.
+  /// The result of a real analysis, with the patient answers, which stay on the phone.
+  EcgCase addAnalysis(AnalysisAnswer a, Draft d) {
+    final c = caseFromAnswer(a, age: d.age, sex: d.sex, symptoms: d.symptoms);
+    _set([c, ...state.where((e) => e.id != c.id)]);
+    return c;
+  }
+
+  /// Demo only. Sent now, or queued until the phone is online.
   void forward(String id, {required bool online}) => _setSync(
       (c) => c.id == id, online ? SyncState.synced : SyncState.pending);
 

@@ -56,7 +56,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
                   scrollDirection: Axis.horizontal,
                   physics: const NeverScrollableScrollPhysics(),
                   child: Stack(children: [
-                    const EcgPaper(rhythm: DemoRhythm.sinus, seconds: 10, pxPerMm: 4, heightMm: 26),
+                    EcgPaper(strip: EcgStrip.demo(DemoRhythm.sinus), pxPerMm: 4, heightMm: 26),
                     Positioned(left: 8, bottom: 6, child: Text(l.demoTrace, style: AppType.print)),
                   ]),
                 ),

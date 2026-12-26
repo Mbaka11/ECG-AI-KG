@@ -127,7 +127,7 @@ abstract class AppLocalizations {
   /// No description provided for @welcomeBody.
   ///
   /// In en, this message translates to:
-  /// **'Take a photo of a paper ECG. The app shows how urgent it may be and what to do next. It works without internet.'**
+  /// **'Take a photo of a paper ECG. The app shows how urgent it may be and what to do next. An analysis server on this computer reads the photo; without it only the demo cases work.'**
   String get welcomeBody;
 
   /// No description provided for @researchTitle.
@@ -195,24 +195,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No cases yet. Your ECGs will appear here.'**
   String get noCases;
-
-  /// No description provided for @online.
-  ///
-  /// In en, this message translates to:
-  /// **'Online'**
-  String get online;
-
-  /// No description provided for @offline.
-  ///
-  /// In en, this message translates to:
-  /// **'Offline'**
-  String get offline;
-
-  /// No description provided for @offlineHint.
-  ///
-  /// In en, this message translates to:
-  /// **'The app works the same without internet. Cases are sent when the phone is online.'**
-  String get offlineHint;
 
   /// No description provided for @historyHint.
   ///
@@ -391,7 +373,7 @@ abstract class AppLocalizations {
   /// No description provided for @cropStub.
   ///
   /// In en, this message translates to:
-  /// **'Demo: the app does not look for the corners yet. This is only a starting position.'**
+  /// **'Demo: this sheet is drawn, and its corners are already known.'**
   String get cropStub;
 
   /// No description provided for @cropReset.
@@ -658,12 +640,6 @@ abstract class AppLocalizations {
   /// **'No name or ID is needed. Do not photograph the patient\'s name.'**
   String get noNameNote;
 
-  /// No description provided for @analyse.
-  ///
-  /// In en, this message translates to:
-  /// **'Analyse'**
-  String get analyse;
-
   /// No description provided for @analysing.
   ///
   /// In en, this message translates to:
@@ -673,7 +649,7 @@ abstract class AppLocalizations {
   /// No description provided for @onDevice.
   ///
   /// In en, this message translates to:
-  /// **'On this phone, no internet needed'**
+  /// **'Demo: nothing is analysed'**
   String get onDevice;
 
   /// No description provided for @procPhoto.
@@ -729,18 +705,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Could not create the PDF. Try again.'**
   String get pdfFailed;
-
-  /// No description provided for @usePhoneCamera.
-  ///
-  /// In en, this message translates to:
-  /// **'Use phone camera'**
-  String get usePhoneCamera;
-
-  /// No description provided for @photoDemoNote.
-  ///
-  /// In en, this message translates to:
-  /// **'Demo: this photo is not analysed yet. The result uses the sample strip chosen below.'**
-  String get photoDemoNote;
 
   /// No description provided for @urgencyRed.
   ///
@@ -925,7 +889,7 @@ abstract class AppLocalizations {
   /// No description provided for @dataText.
   ///
   /// In en, this message translates to:
-  /// **'On this phone: the ECG photo, the result, age group, sex and symptoms for the last 50 cases. No names or ID numbers. A case leaves the phone only when you send it to an expert. On the server, photos are deleted after 30 days.'**
+  /// **'On this phone: the result, lead II, age group, sex and symptoms for the last 50 cases. The photo is not kept. No names or ID numbers. For the analysis the photo goes to the analysis server on this computer, which does not keep it. Age, sex and symptoms are not sent.'**
   String get dataText;
 
   /// No description provided for @limitations.
@@ -939,6 +903,336 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Not yet tested on Kyrgyz ECG paper. May miss emergencies. Photo quality affects the result. Short strips allow only rhythm assessment.'**
   String get limitationsText;
+
+  /// No description provided for @demoBanner.
+  ///
+  /// In en, this message translates to:
+  /// **'DEMO: invented case, no real analysis'**
+  String get demoBanner;
+
+  /// No description provided for @demoTag.
+  ///
+  /// In en, this message translates to:
+  /// **'Demo'**
+  String get demoTag;
+
+  /// No description provided for @useDemo.
+  ///
+  /// In en, this message translates to:
+  /// **'Open a demo sheet'**
+  String get useDemo;
+
+  /// No description provided for @demoOnline.
+  ///
+  /// In en, this message translates to:
+  /// **'Demo: pretend that the phone is online'**
+  String get demoOnline;
+
+  /// No description provided for @testModeNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Test mode: the server returns readings saved earlier.'**
+  String get testModeNote;
+
+  /// No description provided for @serverTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Analysis server'**
+  String get serverTitle;
+
+  /// No description provided for @serverAddress.
+  ///
+  /// In en, this message translates to:
+  /// **'Address'**
+  String get serverAddress;
+
+  /// No description provided for @serverHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Only a server on this computer: 127.0.0.1 or localhost, and 10.0.2.2 in the Android emulator.'**
+  String get serverHint;
+
+  /// No description provided for @serverNotAllowed.
+  ///
+  /// In en, this message translates to:
+  /// **'This address is not allowed. The old one stays.'**
+  String get serverNotAllowed;
+
+  /// No description provided for @serverCheck.
+  ///
+  /// In en, this message translates to:
+  /// **'Save and check'**
+  String get serverCheck;
+
+  /// No description provided for @serverReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Server ready'**
+  String get serverReady;
+
+  /// No description provided for @serverTest.
+  ///
+  /// In en, this message translates to:
+  /// **'Server: test mode'**
+  String get serverTest;
+
+  /// No description provided for @serverLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Server starting'**
+  String get serverLoading;
+
+  /// No description provided for @serverFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Server: model error'**
+  String get serverFailed;
+
+  /// No description provided for @serverDown.
+  ///
+  /// In en, this message translates to:
+  /// **'No server'**
+  String get serverDown;
+
+  /// No description provided for @readingPhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'The server is reading the photo. This can take a minute.'**
+  String get readingPhoto;
+
+  /// No description provided for @cornersFound.
+  ///
+  /// In en, this message translates to:
+  /// **'The server found these corners. Move them only if they are wrong.'**
+  String get cornersFound;
+
+  /// No description provided for @cornersNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'The server did not find the ECG grid. Put the points on its corners yourself, or retake the photo.'**
+  String get cornersNotFound;
+
+  /// No description provided for @tryAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get tryAgain;
+
+  /// No description provided for @failKept.
+  ///
+  /// In en, this message translates to:
+  /// **'There is no result yet. The photo and your answers are kept.'**
+  String get failKept;
+
+  /// No description provided for @failUnreachable.
+  ///
+  /// In en, this message translates to:
+  /// **'The analysis server does not answer. Start it on the computer, then try again.'**
+  String get failUnreachable;
+
+  /// No description provided for @failTimeout.
+  ///
+  /// In en, this message translates to:
+  /// **'The server took too long to answer.'**
+  String get failTimeout;
+
+  /// No description provided for @failBusy.
+  ///
+  /// In en, this message translates to:
+  /// **'The server is busy with other photos. Wait a few seconds.'**
+  String get failBusy;
+
+  /// No description provided for @failLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'The server is still starting. Wait a minute.'**
+  String get failLoading;
+
+  /// No description provided for @failModel.
+  ///
+  /// In en, this message translates to:
+  /// **'The server could not load its model. Look at the server window on the computer.'**
+  String get failModel;
+
+  /// No description provided for @failBroken.
+  ///
+  /// In en, this message translates to:
+  /// **'The answer of the server is damaged or incomplete, so it is not shown.'**
+  String get failBroken;
+
+  /// No description provided for @failPhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'This file cannot be read. Choose a JPEG or PNG photo.'**
+  String get failPhoto;
+
+  /// No description provided for @failTooLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'This photo is too large: 20 MB or 60 megapixels at most.'**
+  String get failTooLarge;
+
+  /// No description provided for @failCorners.
+  ///
+  /// In en, this message translates to:
+  /// **'The server cannot use these corners. Go back and correct them.'**
+  String get failCorners;
+
+  /// No description provided for @failServer.
+  ///
+  /// In en, this message translates to:
+  /// **'The server reported an error.'**
+  String get failServer;
+
+  /// No description provided for @failStep.
+  ///
+  /// In en, this message translates to:
+  /// **'Part of the analysis failed on the server. The photo may be fine.'**
+  String get failStep;
+
+  /// No description provided for @whyNoPage.
+  ///
+  /// In en, this message translates to:
+  /// **'No ECG sheet was found. Put the whole sheet in the frame, on a dark background.'**
+  String get whyNoPage;
+
+  /// No description provided for @whyCutOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Part of the sheet is outside the photo. Keep all four corners in the frame.'**
+  String get whyCutOff;
+
+  /// No description provided for @whyTooSmall.
+  ///
+  /// In en, this message translates to:
+  /// **'The sheet is too small in the photo. Move closer.'**
+  String get whyTooSmall;
+
+  /// No description provided for @whyBlurry.
+  ///
+  /// In en, this message translates to:
+  /// **'The photo is blurred. Hold the phone still until it is in focus.'**
+  String get whyBlurry;
+
+  /// No description provided for @whyTooDark.
+  ///
+  /// In en, this message translates to:
+  /// **'The photo is too dark. Add light.'**
+  String get whyTooDark;
+
+  /// No description provided for @whyGlare.
+  ///
+  /// In en, this message translates to:
+  /// **'The paper reflects light. Turn off the flash or change the angle.'**
+  String get whyGlare;
+
+  /// No description provided for @whyUnevenLight.
+  ///
+  /// In en, this message translates to:
+  /// **'A shadow covers part of the sheet. Use even light.'**
+  String get whyUnevenLight;
+
+  /// No description provided for @whyUpsideDown.
+  ///
+  /// In en, this message translates to:
+  /// **'The sheet is upside down. Turn it, then retake the photo.'**
+  String get whyUpsideDown;
+
+  /// No description provided for @whyLeadsMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Some leads could not be read. Flatten the sheet and take the photo from closer.'**
+  String get whyLeadsMissing;
+
+  /// No description provided for @whySignalImplausible.
+  ///
+  /// In en, this message translates to:
+  /// **'What was read does not look like an ECG trace. Check the corners, or retake the photo.'**
+  String get whySignalImplausible;
+
+  /// No description provided for @whyUnsupportedLayout.
+  ///
+  /// In en, this message translates to:
+  /// **'The rows of the ECG are not where the app expects them. Flatten the sheet and check the corners. The app reads sheets with 3 rows of 4 leads and lead II below.'**
+  String get whyUnsupportedLayout;
+
+  /// No description provided for @whyOther.
+  ///
+  /// In en, this message translates to:
+  /// **'The photo did not pass the check. Retake it.'**
+  String get whyOther;
+
+  /// No description provided for @alarmInPoorPhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'The app found something in this photo that may be urgent. Look at the result first, then retake the photo.'**
+  String get alarmInPoorPhoto;
+
+  /// No description provided for @retakeToo.
+  ///
+  /// In en, this message translates to:
+  /// **'The photo is hard to read. Act on this result, and also take a new photo.'**
+  String get retakeToo;
+
+  /// No description provided for @patternsUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Heart attack signs and other patterns were NOT checked: this part of the server did not work. Only the rhythm was checked.'**
+  String get patternsUnavailable;
+
+  /// No description provided for @assumed.
+  ///
+  /// In en, this message translates to:
+  /// **'assumed, not measured'**
+  String get assumed;
+
+  /// No description provided for @photoGood.
+  ///
+  /// In en, this message translates to:
+  /// **'readable'**
+  String get photoGood;
+
+  /// No description provided for @photoPoor.
+  ///
+  /// In en, this message translates to:
+  /// **'hard to read'**
+  String get photoPoor;
+
+  /// No description provided for @realTrace.
+  ///
+  /// In en, this message translates to:
+  /// **'Read from the photo. Compare it with the paper.'**
+  String get realTrace;
+
+  /// No description provided for @noTrace.
+  ///
+  /// In en, this message translates to:
+  /// **'Lead II was not read, so there is no trace to show.'**
+  String get noTrace;
+
+  /// No description provided for @showResult.
+  ///
+  /// In en, this message translates to:
+  /// **'Show the result'**
+  String get showResult;
+
+  /// No description provided for @sendNotBuilt.
+  ///
+  /// In en, this message translates to:
+  /// **'The app cannot send cases yet, and nothing was sent. Save the PDF and send it in your usual way. It holds no name.'**
+  String get sendNotBuilt;
+
+  /// No description provided for @leadsRead.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} of 12'**
+  String leadsRead(int n);
+
+  /// No description provided for @leadsNotRead.
+  ///
+  /// In en, this message translates to:
+  /// **'Not read: {list}'**
+  String leadsNotRead(String list);
 
   /// No description provided for @bpm.
   ///

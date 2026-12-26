@@ -1,7 +1,8 @@
 # ECG-AI KG — app prototype (Flutter)
 
-**Status:** clickable UI prototype, v0.1.0-demo. **No model runs.** Every result is a canned
-demo scenario. Clinical texts are short paraphrases of the KR MoH protocols in
+**Status:** proof of concept, v0.2.0-poc. A photo of the user is analysed by the
+[local server](../backend/README.md) and gives a real result. The demo sheets are still there,
+always marked as a demo. **Not a medical device.** Clinical texts are short paraphrases of the KR MoH protocols in
 [`docs/research/10-kr-protocols.md`](../docs/research/10-kr-protocols.md). They are tagged
 "pending cardiologist review" and carry no drug doses (hazard H-07).
 
@@ -15,29 +16,46 @@ Needs Flutter ≥ 3.47 (stable).
 cd mobile
 flutter pub get
 flutter run -d chrome            # or an Android device / emulator
-flutter test                     # smoke + safety-rule tests
+flutter test                     # screens, safety rules, server failures
 flutter build web --release      # static build in build/web
 ```
 
+For a real result, start the server first, in another terminal, from the repository root:
+
+```sh
+uv run --project backend ecg-server
+```
+
+The app looks for it at `http://127.0.0.1:8000` (`http://10.0.2.2:8000` on the Android emulator; a
+phone on USB needs `adb reverse tcp:8000 tcp:8000`). Change it in Settings or with
+`--dart-define=ECG_SERVER=http://127.0.0.1:8011`. Only these three addresses are accepted, so that a
+photo cannot go to another machine by mistake. Without a GPU, use the server's
+[test mode](../backend/README.md#test-mode-without-the-gpu); the app then says "Test mode".
+
+The web build loads CanvasKit and fallback fonts from Google's servers (no photo is sent there). To
+work without internet, add `--no-web-resources-cdn`.
+
 Demo links on the web build:
 - `?lang=en|ru|ky` preselects the UI language.
-- `#/home`, `#/new/guide`, `#/new/crop`, `#/case/C-10388` (red), `C-10419` (amber), `C-10427` (green),
-  `C-10371` (grey) open a screen directly.
+- `#/home`, `#/new/guide`, `#/new/camera`, `#/case/C-10388` (red), `C-10419` (amber), `C-10427` (green),
+  `C-10371` (grey) open a screen directly. The steps after the camera need a photo or a demo sheet
+  and go back to the camera without one.
 
 ## Flow
 
 Welcome (language, research disclaimer D1) → Home → **New ECG**. The photo guide opens by itself
 before the first photo of a session, later from "How to take a photo" or the help button.
-1. **Photo.** Simulated camera with a frame; the demo menu picks the sample sheet (ST, AF, sinus
-   or a folded sheet). Phone camera and gallery also work.
+1. **Photo.** The shutter opens the phone camera; the gallery also works. "Open a demo sheet" uses
+   the drawn sample chosen in the demo menu (ST, AF, sinus or a folded sheet).
 2. **Crop.** Four corners on the ECG grid, moved by dragging or by tap and tap, with a loupe and a
-   live preview of the flattened page. The perspective correction is real, also for the user's own
-   photo. The corner *detection* is a stub and the screen says so (see below).
-3. **Check.** Quality verdict with the reason, the flattened page with or without the trace the
-   app read, detected speed, gain and leads. When the photo is poor, Retake is the main button.
+   live preview of the flattened page. The server suggests the corners.
+3. **Check.** Quality verdict with advice for each reason, the flattened page, the trace that was
+   read, and the leads. When the photo is poor, Retake is the main button, unless the photo
+   also shows something that may be urgent: then the result comes first.
 4. **Patient** (optional). Symptoms, sex, age band. No name or ID.
 
-→ Processing, which is on-device and shows its steps → **Result**:
+→ **Result** (a demo first plays a short processing animation; a real photo is usually analysed
+by then, otherwise the screen waits or says what failed):
 - the level colour across the top with sign, word, headline and heart rate, and the first action
   step inside it (symptom warning above the step when it applies),
 - the other steps, each with its source,
@@ -45,22 +63,39 @@ before the first photo of a session, later from "How to take a photo" or the hel
   marked place,
 - the mandatory notices (D5, D6, D7), the values to check (D8) and the versions (D9),
 - a fixed footer with the disclaimer (D2) and the main action: send to an expert (red, amber),
-  retake (grey) or done (green). On short screens the action moves to the end of the page and
+  retake (grey) or done (green). A real case cannot be sent yet: the button says so and offers the
+  PDF. On short screens the action moves to the end of the page and
   the disclaimer stays fixed.
 
 Also: History (sync state per case), Settings (language, account, data), About (D1, D11,
-limitations). The offline/online chip on Home is a demo toggle.
+limitations). The chip on Home shows the state of the server; a tap asks again.
+
+### How a photo is analysed
+
+One request gives the corners, the quality and the result together. The order of the screens did not
+change, only the moment of the request:
+
+- The photo is sent, as the file was, as soon as it is chosen. The crop screen waits for the corners.
+- If no corner is moved, the same answer is used to the end. If one is moved, "Continue" sends the photo
+  again with the user's corners. "Reset" goes back to the first answer.
+- Corners count in pixels of the **upright** photo. `capture/photo_info.dart` reads the size and the EXIF
+  orientation from the file header, because the picture on the screen is decoded smaller.
+- Age, sex and symptoms never leave the app.
+
+`server/analysis_answer.dart` checks the answer before anything is shown. A green that the contract does not
+allow, a contradiction or a missing field counts as a damaged answer. **Every failure** (no
+server, busy, loading, timeout, damaged answer, wrong file) is said in words with "Try again", without
+any urgency colour, and keeps the photo and the patient answers. The code has no path from a
+failure to a demo: `addDemo` refuses a draft with a photo.
 
 Working features beyond the mock-up:
-- **Photo input.** "From gallery" on Home and "Use phone camera" on the camera screen both use
-  `image_picker`. The photo goes through the crop step and appears flattened on the check screen
-  with a demo notice: it is not analysed yet, and the result still comes from the chosen sample.
+- **Photo input** from the camera or the gallery with `image_picker`.
 - **PDF export.** The PDF icon on a result builds a one-page A4 report with `pdf` and
   `printing`, then opens the share sheet on Android or downloads it on the web. The report has
   the same content and disclaimers as the screen, a vector ECG trace, and no patient name or ID.
   It embeds Noto Sans so Cyrillic renders.
 - **Cases kept between launches.** `state/case_store.dart` uses `shared_preferences` to keep the
-  last 50 cases. It stores metadata only, never photos.
+  last 50 cases: the patient answers, the server's answer and lead II, never photos.
 
 ## Design rules (from [research 11](../docs/research/11-ux-market.md) and [`docs/safety/`](../docs/safety/))
 
@@ -107,35 +142,34 @@ so all three files always have the same keys. After editing the table, run
 lib/
   app.dart              router (go_router) + MaterialApp, locales
   state/app_state.dart  Riverpod notifiers: settings, draft case, case list
+  state/analysis_state.dart  sends the photo; running, answer or failure
+  server/               analysis_api.dart (interface, HTTP client, address),
+                        analysis_answer.dart (the checked answer)
   models/ecg_case.dart  EcgCase, Urgency, Finding, ActionStep, notices
   data/demo_cases.dart  the 4 demo scenarios (clinical text lives here, as data)
+  data/real_case.dart   answer of the server -> what the result screen shows
   theme/                tokens + ThemeData
   widgets/              EcgPaper and TraceViewer, UrgencyMark, shared controls
-  capture/              page_detector.dart (interface + STUB), page_quad.dart (corners,
-                        perspective), photo_view.dart, demo_photo.dart (drawn demo sheets)
+  capture/              photo_info.dart (size, EXIF), page_quad.dart (corners, perspective),
+                        photo_view.dart, demo_photo.dart and demo_page.dart (drawn demo sheets)
   screens/              welcome, home, capture flow, result, history, settings/about
 ```
 
-## Replacing the corner detection stub
-
-`StubPageDetector` in `lib/capture/page_detector.dart` looks at nothing. Implement
-`PageDetector.detect(image)` and return the four grid corners as fractions of the photo size,
-`isStub: false`, and `foldSuspected` when the sheet looks folded. Then change
-`pageDetectorProvider`. The crop screen stays, so the user can always correct the corners. The
-confirmed corners are in `Draft.quad`, ready for the digitiser.
-
 ## Known gaps / next steps
 
-- Automatic corner and fold detection (stub, see above) and correction of speed and gain (the
-  button says that it is not part of the demo).
-
+- **No offline analysis.** The photo is read by the server; a model on the phone is planned for later
+  ([ADR 0006](../docs/adr/0006-inference-location.md)).
+- Paper speed and gain are not measured: the server takes 25 mm/s and 10 mm/mV, and the app says so.
+- Sending a case to an expert.
+- The Android build has not been run (no Android SDK here): the network permission and
+  `res/xml/network_security_config.xml` are untested.
+- Findings without a sourced action text (very fast or very slow rhythm, infarction pattern, ST/T
+  changes, conduction, hypertrophy) show only the general steps. See `data/real_case.dart`.
 - A guided live camera with edge detection (`camera` or a document scanner). Today the app
   uses the system camera through `image_picker`.
 - Drift (SQLite) storage with retention rules and sync, replacing the `shared_preferences`
   prototype store, per [ADR 0006](../docs/adr/0006-inference-location.md) and
   [ADR 0007](../docs/adr/0007-app-and-backend-stack.md).
-- The model and digitiser (Phase 3). The UI already expects `TechDetails`, findings, a quality
-  score and versions.
 - No dark theme. Tokens are static constants, not a `ThemeExtension`; change that together with a
   dark theme.
 - A native medical review of the Kyrgyz draft, and a review of all clinical text by a

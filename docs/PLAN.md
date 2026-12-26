@@ -215,7 +215,9 @@ MVP scope decision, the cardiologist review, the hosting decision (open, ADR 000
   gate is needed before field use ([`ml/digitise/README.md`](../ml/digitise/README.md)).
   Progress 2026-12-24: 149 phone photos of the printed pages; with automatic cropping 79 % of
   leads are read and the urgency matches the true signal in 93 % of photos; folded pages fail.
-  Next: server, quality check and app.*
+  Progress 2026-12-25: local server, quality check and app are connected: a photo chosen in the app gives a
+  real result ([`mobile/README.md`](../mobile/README.md#how-a-photo-is-analysed)). Next: real ECG paper, cardiologist
+  review, and offline analysis on the phone.*
 - 3.4 End-to-end evaluation: photo → digitiser → classifier, robustness tests (lighting,
   angle, folds, resolution), image-quality check that asks for a retake.
 - 3.5 Measurements: heart rate, intervals (PR, QRS, QTc) and their error.

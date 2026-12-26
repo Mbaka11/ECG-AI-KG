@@ -18,6 +18,9 @@ heart rate and a small set of cautious rhythm and pattern findings, (c) an urgen
 trained health worker. It does not diagnose, does not replace clinical judgement or a
 cardiologist's reading, and a green or "normal-looking" result never excludes disease.
 
+**Status 2026-12-25:** offline is the target, not the present state. In the proof of concept the photo is read by an
+analysis server on the same computer ([contract](../contracts/analysis-v1.md)); without it the app gives no result.
+
 ## 2. Users and setting
 
 | Item | Statement | Source |

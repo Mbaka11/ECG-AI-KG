@@ -7,6 +7,8 @@ import 'package:pdf/widgets.dart' as pw;
 
 import '../l10n/app_localizations.dart';
 import '../models/ecg_case.dart';
+import '../server/analysis_answer.dart';
+import '../widgets/analysis_widgets.dart';
 import '../widgets/ecg_trace.dart';
 
 /// Builds a one-page A4 PDF of a result, to send for consultation (FR-4).
@@ -20,6 +22,19 @@ Future<Uint8List> buildCasePdf(EcgCase c, AppLocalizations l, String lang) async
     if (c.sex != null) c.sex == 'f' ? l.sexF : l.sexM,
     if (c.age != null) l.ageYears(c.age!),
   ].join(', ');
+
+  final a = c.answer;
+  final advice = a == null ? const <String>[] : photoAdvice(l, a);
+  // What limits the result, as on the screen.
+  final limits = [
+    if (c.isDemo) l.demoBanner,
+    if (a != null) ...[
+      if (a.isReplay) l.testModeNote,
+      if (a.failedSteps.isNotEmpty) l.failStep,
+      if (a.patternsStatus == PatternsStatus.unavailable && a.urgency != Urgency.grey) l.patternsUnavailable,
+      if (advice.isNotEmpty) [if (a.isAlarm) l.retakeToo else l.qualityPoor, ...advice].join(' '),
+    ],
+  ];
 
   final doc = pw.Document(title: 'ECG-AI KG ${c.id}', author: 'ECG-AI KG prototype');
   doc.addPage(
@@ -36,6 +51,14 @@ Future<Uint8List> buildCasePdf(EcgCase c, AppLocalizations l, String lang) async
                 style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey700)),
           ]),
           pw.SizedBox(height: 12),
+          for (final s in limits)
+            pw.Container(
+              width: double.infinity,
+              margin: const pw.EdgeInsets.only(bottom: 6),
+              padding: const pw.EdgeInsets.all(6),
+              decoration: pw.BoxDecoration(border: pw.Border.all(color: PdfColor.fromHex('#8A5A00'), width: 1.5)),
+              child: pw.Text(s, style: const pw.TextStyle(fontSize: 10)),
+            ),
           pw.Container(
             width: double.infinity,
             padding: const pw.EdgeInsets.all(12),
@@ -93,7 +116,7 @@ Future<Uint8List> buildCasePdf(EcgCase c, AppLocalizations l, String lang) async
                 ),
               ]),
             ),
-          _h(l.findings),
+          if (c.findings.isNotEmpty) _h(l.findings),
           for (final f in c.findings)
             pw.Bullet(
               text: '${f.title.of(lang)}${f.detail != null ? ' — ${f.detail!.of(lang)}' : ''}'
@@ -103,17 +126,15 @@ Future<Uint8List> buildCasePdf(EcgCase c, AppLocalizations l, String lang) async
           for (final n in c.extraNotices)
             pw.Padding(
               padding: const pw.EdgeInsets.only(top: 4),
-              child: pw.Text('• ${_notice(l, n)}', style: const pw.TextStyle(fontSize: 9.5)),
+              child: pw.Text('• ${noticeText(l, n)}', style: const pw.TextStyle(fontSize: 9.5)),
             ),
           _h(l.ecgTrace),
-          _trace(c),
+          if (c.strip != null) _trace(c.strip!, c.highlights),
           pw.SizedBox(height: 4),
-          pw.Text(l.demoTrace, style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey700)),
+          pw.Text(c.strip == null ? l.noTrace : traceSource(l, c.strip!), style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey700)),
           pw.SizedBox(height: 4),
           pw.Text(
-            '${l.paperSpeed}: ${c.tech.speedMmS ?? '—'} mm/s · ${l.gain}: ${c.tech.gainMmMv ?? '—'} mm/mV · '
-            '${l.leadsFound}: ${c.tech.leadsFound} · ${l.layout}: ${c.tech.layout} · '
-            '${l.imageQuality}: ${(c.tech.quality * 100).round()}/100',
+            a == null ? _demoValues(l, c.tech!) : _values(l, a),
             style: const pw.TextStyle(fontSize: 9),
           ),
           pw.Spacer(),
@@ -121,7 +142,7 @@ Future<Uint8List> buildCasePdf(EcgCase c, AppLocalizations l, String lang) async
           pw.Text(l.disclaimerResult, style: const pw.TextStyle(fontSize: 9)),
           pw.SizedBox(height: 2),
           pw.Text(l.disclaimerFirstLaunch, style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey700)),
-          pw.Text(l.versions('0.1.0-demo', 'none (demo)', '2026-11-04'),
+          pw.Text(versionsText(l, c),
               style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey700)),
         ],
       ),
@@ -129,6 +150,16 @@ Future<Uint8List> buildCasePdf(EcgCase c, AppLocalizations l, String lang) async
   );
   return doc.save();
 }
+
+String _demoValues(AppLocalizations l, TechDetails t) =>
+    '${l.paperSpeed}: ${t.speedMmS ?? '—'} mm/s · ${l.gain}: ${t.gainMmMv ?? '—'} mm/mV · '
+    '${l.leadsFound}: ${t.leadsFound} · ${l.layout}: ${t.layout} · '
+    '${l.imageQuality}: ${(t.quality * 100).round()}/100';
+
+String _values(AppLocalizations l, AnalysisAnswer a) =>
+    '${l.paperSpeed}: 25 mm/s (${l.assumed}) · ${l.gain}: 10 mm/mV (${l.assumed}) · '
+    '${l.leadsFound}: ${leadsText(l, a).replaceAll('\n', '. ')} · '
+    '${l.imageQuality}: ${a.verdict == PhotoVerdict.good ? l.photoGood : l.photoPoor}';
 
 pw.Widget _h(String t) => pw.Padding(
       padding: const pw.EdgeInsets.only(top: 14, bottom: 6),
@@ -208,10 +239,10 @@ pw.Widget _mark(Urgency u, PdfColor shape, PdfColor glyph) {
   );
 }
 
-/// 10 s of lead II on a 25 mm/s, 10 mm/mV grid, drawn as vectors.
-pw.Widget _trace(EcgCase c) {
+/// Lead II, 10 s at most, on a 25 mm/s, 10 mm/mV grid, drawn as vectors.
+pw.Widget _trace(EcgStrip strip, List<(double, double)> highlights) {
   const seconds = 10.0, mmW = 250.0, mmH = 30.0;
-  final samples = synthEcg(c.rhythm, seconds: seconds);
+  final samples = strip.samples.take((seconds * strip.fs).round()).toList();
   return pw.LayoutBuilder(builder: (ctx, box) {
     final w = box!.maxWidth;
     final k = w / mmW; // points per mm
@@ -225,7 +256,7 @@ pw.Widget _trace(EcgCase c) {
           canvas.setFillColor(PdfColor.fromHex('#FFF6F5'));
           canvas.drawRect(0, 0, w, h);
           canvas.fillPath();
-          for (final (a, b) in c.highlights) {
+          for (final (a, b) in highlights) {
             canvas.setFillColor(PdfColor.fromHex('#E1E8FB'));
             canvas.drawRect(a * 25 * k, 0, (b - a) * 25 * k, h);
             canvas.fillPath();
@@ -250,7 +281,7 @@ pw.Widget _trace(EcgCase c) {
             ..setStrokeColor(PdfColors.black)
             ..setLineWidth(0.6);
           for (var i = 0; i < samples.length; i++) {
-            final x = i / 250 * 25 * k;
+            final x = i / strip.fs * 25 * k;
             final y = (base + samples[i] * 10 * k).clamp(0.5, h - 0.5);
             i == 0 ? canvas.moveTo(x, y) : canvas.lineTo(x, y);
           }
@@ -273,12 +304,6 @@ String _urgencyWord(AppLocalizations l, Urgency u) => switch (u) {
       Urgency.amber => l.urgencyAmber,
       Urgency.green => l.urgencyGreen,
       Urgency.grey => l.urgencyGrey,
-    };
-
-String _notice(AppLocalizations l, Notice n) => switch (n) {
-      Notice.rhythmOnly => l.noticeRhythmOnly,
-      Notice.afConfirm => l.noticeAf,
-      Notice.acsNotExcluded => l.noticeAcs,
     };
 
 String _symptom(AppLocalizations l, Symptom s) => switch (s) {

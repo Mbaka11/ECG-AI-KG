@@ -29,6 +29,7 @@ shown.
 | camera (flutter.dev) | Capture | Not researched; BSD-3 expected (08) | To check |
 | drift | Offline storage | MIT, expected, not read (08) | Yes, after check |
 | riverpod | State management | MIT (08) | Yes |
+| http (dart.dev) 1.7 | App to local analysis server | BSD-3-Clause (LICENSE file of the package, read 2026-12-25) | Yes |
 | fl_chart | Small plots | MIT, expected, not read (08) | Yes, after check |
 | Syncfusion Flutter Charts | Charts | Community licence with revenue/team limits (08) | No (avoid per 08) |
 | pdf, printing | PDF export | Apache-2.0 (`printing` verified; `pdf` not stated) (08) | Yes; `pdf` to check |
