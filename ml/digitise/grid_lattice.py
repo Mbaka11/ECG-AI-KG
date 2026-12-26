@@ -87,7 +87,8 @@ class _Map:
     def __init__(self, ij: np.ndarray, xy: np.ndarray):
         self.mid, self.size = ij.mean(0), np.ptp(ij, axis=0).max() / 2 + 1e-6
         n = (ij - self.mid) / self.size
-        self.h, _ = cv2.findHomography(n.astype(np.float64), xy.astype(np.float64), cv2.RANSAC, 4.0)
+        some = slice(None, None, 1 + len(n) // 1500)  # enough for eight numbers, and fast
+        self.h, _ = cv2.findHomography(n[some].astype(np.float64), xy[some].astype(np.float64), cv2.RANSAC, 4.0)
         self.c = None
         if self.h is None:
             return
@@ -239,6 +240,7 @@ def _again(ink: np.ndarray, m: _Map, lo: np.ndarray, hi: np.ndarray, axis: int, 
     there = []
     for a in (0, 1):
         contrast, offset = _pieces(ink, m, i, j, a)
+        offset = offset - np.median(offset, 1, keepdims=True)  # the map drifts a little this far out
         there.append(((contrast > 0.015) & (np.abs(offset) < 0.12)).mean(1))
     both = np.minimum(*there) > 0.5
     return bool((both[:-1] & both[1:]).any())
@@ -257,8 +259,8 @@ def find_lattice(bgr: np.ndarray, debug: list | None = None) -> Lattice | None:
             say("no growth")
             continue
         m, lo, hi, filled = got
-        if (hi - lo).min() < MIN_CELLS:
-            say(f"small {hi - lo}")
+        if (hi - lo).min() < MIN_CELLS or filled < MIN_FILLED:
+            say(f"rejected {hi - lo} {filled:.2f}")
             continue
         ends = [_end(ink, m, lo, hi, ax, sd) for ax, sd in ((0, -1), (0, 1), (1, -1), (1, 1))]
         if any(e is None for e in ends):
@@ -267,7 +269,7 @@ def find_lattice(bgr: np.ndarray, debug: list | None = None) -> Lattice | None:
         again = [_again(ink, m, lo, hi, ax, sd) for ax, sd in ((0, -1), (0, 1), (1, -1), (1, 1))]
         i0, i1, j0, j1 = ends
         say(f"cells {i1 - i0:.1f} {j1 - j0:.1f} filled {filled:.2f} again {again}")
-        if filled < MIN_FILLED or any(again):
+        if any(again):
             return None
         q = m(np.array([[i0, j0], [i1, j0], [i1, j1], [i0, j1]]))
         return Lattice(q.astype(np.float32), (i1 - i0, j1 - j0), filled)

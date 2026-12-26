@@ -168,6 +168,8 @@ def _credible(texture: np.ndarray, q: np.ndarray) -> bool:
 
     On dark tables: inside 0.94 or more, outside 0.99 or more of each side (50 photos).
     """
+    if not np.isfinite(q).all():
+        return False
     h, w = texture.shape
     q = _order(np.asarray(q, np.float32))
     middle = q.mean(0) + 0.7 * (q - q.mean(0))
@@ -185,7 +187,7 @@ def _credible(texture: np.ndarray, q: np.ndarray) -> bool:
             ok = (x >= 0) & (y >= 0) & (x < w) & (y < h)
             return np.where(ok, texture[y.clip(0, h - 1), x.clip(0, w - 1)], 0)
 
-        inside = band(-41, -11).mean(0) > blank
+        inside = np.median(band(-41, -11), 0) > blank  # median: the edge of the paper is not a grid
         outside = cv2.blur(band(8, 48).astype(np.float32), (1, 8))[4:-4].min(0) < blank
         if inside.mean() < 0.85 or outside.mean() < 0.9:
             return False
