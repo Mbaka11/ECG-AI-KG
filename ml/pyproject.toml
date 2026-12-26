@@ -18,7 +18,7 @@ requires = ["setuptools>=61"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
-packages = ["ecg_rules", "digitise", "classify", "quality"]
+packages = ["ecg_rules", "digitise", "classify", "quality", "pretrain"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
