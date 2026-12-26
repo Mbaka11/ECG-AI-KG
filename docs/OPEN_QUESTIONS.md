@@ -42,6 +42,8 @@ A7. ⬜ Do FAPs have a working **blood pressure monitor and pulse oximeter**, an
 A9. ⬜ Which **phones do feldshers really use** (model, or memory and Android version), and are they their own?
    *(Decides the lowest phone for the offline analysis; from [research 19](research/19-offline-on-device.md).)*
 
+A8. ⬜ For the phone test: iPhone model, iOS version, and an e-mail address that may receive a login code? ([research 20](research/20-phone-testing-and-release.md))
+
 ## B. Research first — ask only if we find nothing
 
 B1. 🟡 **ECG machines** — partly answered: tenders show 3- and 6-channel portable thermal
@@ -53,6 +55,10 @@ B2. ✅ **Phones and coverage** — Android majority (70–84 %, Xiaomi/Samsung 
 B3. ✅ **MoH KR clinical protocols** — found on MedElement: STEMI (order No. 1342, 2024),
    NSTE-ACS (2022), AF (order No. 626, 2024). No KR protocol found for AV block or VT/VF
    (use ESC/ERC until one is found; ask the cardiologist). ([01](research/01-clinical-domain.md))
+
+B4. ⬜ **PhysioNet rules** (for contact@physionet.org, sent by the maintainer): may aggregate results from credentialed data be
+   shown to an online AI assistant, and may a small model fitted on them be published or used in a free product? Neither is
+   addressed in the texts we read. ([18](research/18-mimic-access.md))
 
 ## C. For the cardiologist — after the POC
 
@@ -103,6 +109,8 @@ C19. ⬜ Can a feldsher reliably judge "anginal pain", "cold and clammy" and "lu
     order of the questions right for a real visit?
 C20. ⬜ A slow strip (4 to 7 beats in 10 s) with irregular intervals is now yellow, "possible AF". Is yellow
     right, and are the irregularity cut-offs acceptable with so few beats?
+C21. ⬜ In the MIMIC study the outcome is an infarction *diagnosis code* (type 2 included, old infarction excluded). Is this the right
+    target, and are 5 extra alerts per 100 patients an acceptable price? ([plan](../ml/fusion/STUDY.md))
 
 ## D. Answered
 
