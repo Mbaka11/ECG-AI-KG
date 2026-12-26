@@ -16,7 +16,9 @@ from fusion.tables import load_all
 
 WINDOW_MIN = (-30, 90)  # ECG time minus arrival, minutes. Negative because the ECG machine's clock is not synchronised
 NO_OUTCOME = ["LEFT WITHOUT BEING SEEN", "ELOPED", "LEFT AGAINST MEDICAL ADVICE"]
-VITALS = {"pulse": ("heartrate", 20, 300), "sbp": ("sbp", 40, 300), "dbp": ("dbp", 20, 200), "spo2": ("o2sat", 50, 100)}
+# name -> (MIMIC column, lowest, highest possible value). Limits of what can be true, NOT clinical limits
+VITALS = {"pulse": ("heartrate", 20, 300), "sbp": ("sbp", 40, 300), "dbp": ("dbp", 20, 200), "spo2": ("o2sat", 50, 100),
+          "resp": ("resprate", 4, 70), "temp": ("temperature", 30, 43), "pain": ("pain", 0, 10)}
 ECG_URL = "https://physionet.org/files/mimic-iv-ecg/1.0/"
 
 
@@ -65,6 +67,25 @@ def split_of(subject_id: int) -> str:
     return "train" if u < 0.70 else "val" if u < 0.85 else "test"
 
 
+def clean_vitals(triage: pd.DataFrame) -> pd.DataFrame:
+    """Impossible values become "not measured", and `odd_<name>` remembers it for the data checks.
+
+    Temperature is documented in Fahrenheit with some values in Celsius: 86-110 is read as Fahrenheit, 30-43 as Celsius.
+    A diastolic pressure at or above the systolic one is a typing error: both are dropped, we cannot know which is wrong.
+    """
+    out = pd.DataFrame(index=triage.index)
+    for name, (column, low, high) in VITALS.items():
+        x = triage[column]
+        if name == "temp":
+            x = x.where(~x.between(86, 110), (x - 32) / 1.8)
+        out[name] = x.where(x.between(low, high))
+        out[f"odd_{name}"] = x.notna() & out[name].isna()
+    swapped = out["dbp"] >= out["sbp"]
+    out[["odd_sbp", "odd_dbp"]] = out[["odd_sbp", "odd_dbp"]].apply(lambda c: c | swapped)
+    out[["sbp", "dbp"]] = out[["sbp", "dbp"]].mask(swapped)
+    return out
+
+
 def to_fetch(paths: pd.Series, folder: Path, url: str = ECG_URL) -> str:
     """The signal files not on disk yet, as a curl configuration: only these, not the complete 90 GB."""
     files = [p + e for p in paths for e in (".hea", ".dat")]
@@ -88,14 +109,13 @@ def build(t: dict[str, pd.DataFrame], window: tuple[int, int] = WINDOW_MIN) -> t
 
     s = s.merge(t["triage"].drop_duplicates("stay_id"), on="stay_id", how="left")
     s = s.join(flag_table(s["chiefcomplaint"]))
-    for name, (column, low, high) in VITALS.items():
-        values = s[column]
-        s[name] = values.where(values.between(low, high))  # impossible values become "not measured"
+    clean = clean_vitals(s)
+    s = s.drop(columns=[c for c, _, _ in VITALS.values()]).join(clean)
     s["sex"] = s["gender"].map({"M": "male", "F": "female"})
     s["split"] = s["subject_id"].map(split_of)
     flow.append(("complaint does not give the diagnosis away (main analysis)", int((~s["gives_away"]).sum())))
     private = ["hadm_id", "intime", "outtime", "gender", "disposition", "anchor_age", "anchor_year", "chiefcomplaint",
-               "heartrate", "o2sat", "known"]
+               "known"]
     s = s.sort_values(["subject_id", "intime"])
     return s.drop(columns=private).reset_index(drop=True), flow
 

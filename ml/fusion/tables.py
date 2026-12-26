@@ -11,7 +11,7 @@ from fusion.safe import FusionError
 # file (without .csv or .csv.gz) -> columns. Nothing else is loaded: no race, acuity, treatment, laboratory or report text.
 COLUMNS = {
     "ed/edstays": ["subject_id", "hadm_id", "stay_id", "intime", "outtime", "gender", "disposition"],
-    "ed/triage": ["stay_id", "heartrate", "o2sat", "sbp", "dbp", "chiefcomplaint"],
+    "ed/triage": ["stay_id", "temperature", "heartrate", "resprate", "o2sat", "sbp", "dbp", "pain", "chiefcomplaint"],
     "ed/diagnosis": ["stay_id", "seq_num", "icd_code", "icd_version"],
     "hosp/patients": ["subject_id", "anchor_age", "anchor_year"],
     "hosp/diagnoses_icd": ["hadm_id", "seq_num", "icd_code", "icd_version"],
@@ -32,7 +32,7 @@ def load(root: Path, name: str) -> pd.DataFrame:
     df = pd.read_csv(file, usecols=COLUMNS[name], dtype={c: t for c, t in TEXT.items() if c in COLUMNS[name]})
     for c in TIMES & set(df.columns):
         df[c] = pd.to_datetime(df[c], errors="coerce")
-    for c in {"heartrate", "o2sat", "sbp", "dbp"} & set(df.columns):
+    for c in {"temperature", "heartrate", "resprate", "o2sat", "sbp", "dbp", "pain"} & set(df.columns):
         df[c] = pd.to_numeric(df[c], errors="coerce")
     return df
 

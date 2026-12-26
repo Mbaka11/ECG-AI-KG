@@ -1,4 +1,4 @@
-"""Comparison arm: ONE network with two outputs (STUDY.md, section 12). Model and loss only; nothing is trained here.
+"""Comparison arm: ONE network with two outputs (STUDY.md, section 13). Model and loss only; nothing is trained here.
 
     ECG -> present network (its weights) -> 512 features --+--> six ECG patterns
                                                            +--> joined --> acute infarction
@@ -19,11 +19,10 @@ from torch.nn.functional import binary_cross_entropy_with_logits
 from classify.model import ECGNet
 from fusion.model import features
 
-PATIENT_PARTS = ("age_sex", "answers")  # the same inputs and "unknown" flags as the late fusion
 
-
-def patient_inputs(df: pd.DataFrame) -> torch.Tensor:
-    return torch.from_numpy(features(df, PATIENT_PARTS).to_numpy(np.float32))
+def patient_inputs(df: pd.DataFrame, fields: list[str]) -> torch.Tensor:
+    """The same fields and "unknown" flags as the late fusion."""
+    return torch.from_numpy(features(df, fields).to_numpy(np.float32, copy=True))
 
 
 class JointNet(nn.Module):

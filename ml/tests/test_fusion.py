@@ -13,7 +13,7 @@ from sklearn.metrics import roc_auc_score  # noqa: E402
 
 from classify import data as cdata  # noqa: E402
 from classify.model import ECGNet  # noqa: E402
-from fusion import cohort, ecg, joint, model, safe, study, synthetic, tables  # noqa: E402
+from fusion import cohort, ecg, explore, joint, model, safe, select, study, synthetic, tables  # noqa: E402
 from fusion.complaint import flag_table, flags  # noqa: E402
 
 
@@ -176,7 +176,8 @@ def invented(n=9000, seed=0, clinical=1.5):
     rng = np.random.default_rng(seed)
     d = pd.DataFrame({"subject_id": np.sort(rng.integers(0, n * 2 // 3, n)), "study_id": range(n), "gives_away": False,
                       "age": rng.integers(18, 91, n), "sex": rng.choice(["male", "female"], n), "sbp": rng.normal(130, 20, n),
-                      "dbp": rng.normal(75, 10, n), "pulse": rng.normal(85, 15, n), "spo2": rng.normal(97, 2, n)})
+                      "dbp": rng.normal(75, 10, n), "pulse": rng.normal(85, 15, n), "spo2": rng.normal(97, 2, n), "resp": rng.normal(18, 3, n),
+                      "temp": rng.normal(36.8, 0.5, n), "pain": rng.integers(0, 11, n)})
     for s in model.SYMPTOMS:
         d[s] = np.where(rng.random(n) < 0.3, 1.0, np.nan)
     sick = rng.normal(size=n)
@@ -195,11 +196,11 @@ THR = dict.fromkeys(cdata.CLASSES, 0.6)
 
 def test_unknown_answers_are_flagged_and_neutral():
     d = invented(50).assign(sbp=np.nan, sex=np.nan)
-    x = model.features(d, model.SETS["fusion"])
-    assert (x["sbp"] == 0).all() and (x["sbp_unknown"] == 1).all() and (x["female"] == 0).all()
+    x = model.features(d, ["ecg", *model.CANDIDATES])
+    assert (x["sbp"] == 0).all() and (x["bp_unknown"] == 1).all() and (x["female"] == 0).all()
     assert not x.isna().any().any()
     assert (x["chest_pain_no"] == 0).all()  # silence in the complaint is not a "no"
-    assert not [c for c in model.features(d, ("ecg",)) if not c.startswith("ecg_")]
+    assert not [c for c in model.features(d, ["ecg"]) if not c.startswith("ecg_")]
     hidden = model.hide_some(invented(4000))
     assert 0.27 < hidden["sbp"].isna().mean() < 0.33 and (hidden["sbp"].isna() == hidden["dbp"].isna()).all()
 
@@ -223,7 +224,7 @@ def test_auroc_and_weights_match_sklearn():
 def test_study_finds_a_real_gain_and_rejects_a_missing_one():
     for clinical, word in ((2.5, "RESULT: positive|RESULT: gain seen"), (0.0, "RESULT: negative")):
         d = invented(12000, clinical=clinical)
-        fitted = json.loads(json.dumps(study.do_fit(d, THR)))  # survives the JSON file
+        fitted = study.do_fit(d, THR, model.SHORT_LIST)
         text = "\n".join(study.do_test(d, fitted, n_boot=100))
         assert re.search(word, text), text
 
@@ -233,12 +234,52 @@ def test_too_few_events_gives_no_conclusion():
     assert study.verdict(res, {}, 99)[0].startswith("NO CONCLUSION")
 
 
+# --- cleaning, exploration, selection -----------------------------------------------------------
+def test_vital_signs_units_and_impossible_values():
+    t = pd.DataFrame({"temperature": [98.6, 37.0, 60.0, np.nan], "heartrate": [80, 0, 999, np.nan], "resprate": [18, 18, 18, 180],
+                      "o2sat": [97, 0.97, 101, 88], "sbp": [120, 80, 1200, 130], "dbp": [80, 120, 70, np.nan], "pain": [0, 10, 13, np.nan]})
+    c = cohort.clean_vitals(t)
+    assert c["temp"].round(1).tolist()[:2] == [37.0, 37.0] and c["temp"][2:].isna().all()
+    assert c["pulse"].notna().tolist() == [True, False, False, False] and c["odd_pulse"].tolist() == [False, True, True, False]
+    assert c["spo2"].notna().tolist() == [True, False, False, True]
+    assert c["sbp"].notna().tolist() == [True, False, False, True]  # row 1: diastolic above systolic
+    assert c["dbp"].notna().tolist() == [True, False, True, False] and c["pain"].notna().tolist() == [True, True, False, False]
+
+
+def test_exploration_prints_no_extreme_value():
+    d = invented(3000).assign(ecg_delay_min=20.0, **{f"odd_{v}": False for v in cohort.VITALS})
+    d.loc[0, ["age", "sbp"]] = [90, 287]
+    assert "287" not in "\n".join(explore.report(d)) and explore.quantiles(d["sbp"][:100]) == "too few values"
+
+
+def test_selection_keeps_what_matters_and_the_form_short():
+    d = invented(5000, clinical=2.5)
+    freq = select.stability(d, select.penalty(d), 10)
+    useless = [f for f in model.CANDIDATES if f != "chest_pain" and freq[f] >= select.STABLE]
+    assert freq["chest_pain"] == 1.0 and len(useless) <= 2  # chance finds a few: hence the check on unseen patients
+    everything = select.within_budget(dict.fromkeys(model.CANDIDATES, 1.0))
+    assert sum(model.SECONDS[f] for f in everything) <= select.BUDGET
+    assert sum(model.SECONDS[f] for f in model.SHORT_LIST) <= select.BUDGET
+    assert select.within_budget({"age": 0.79, "sex": 0.8}) == ["sex"]
+    assert {select.field_of(c) for c in model.features(d, ["ecg", *model.CANDIDATES])} == {"", *model.CANDIDATES}
+
+
+def test_selection_is_judged_on_unseen_patients():
+    d = invented(3000, clinical=2.5)
+    for a, b in select.folds(d):
+        assert not set(d["subject_id"].iloc[a]) & set(d["subject_id"].iloc[b])
+    r = select.run(d, n=8)
+    assert r["fields"] == (r["selected"] if r["use"] == "selected" else model.SHORT_LIST)
+    with pytest.raises(safe.FusionError):
+        select.run(d.assign(ami=False))
+
+
 # --- joint network (comparison arm) -------------------------------------------------------------
 def test_joint_network_starts_as_the_present_one_and_patients_cannot_change_the_patterns():
     torch.manual_seed(0)
     old = ECGNet(per_lead=True).eval()
     d = invented(8).assign(sbp=np.nan)  # unknown answers are allowed
-    x, who = cdata.prepare(torch.randn(8, 12, 1000), cdata.photo_mask().expand(8, -1, -1)), joint.patient_inputs(d)
+    x, who = cdata.prepare(torch.randn(8, 12, 1000), cdata.photo_mask().expand(8, -1, -1)), joint.patient_inputs(d, model.CANDIDATES)
     want = old(x).detach()
     net = joint.JointNet(old, who.shape[1]).eval()
     patterns, outcome = net(x, who)
@@ -254,7 +295,7 @@ def test_joint_network_learns_from_two_sources():
     """Half the rows know only the patterns (PTB-XL), half only the outcome (MIMIC). Invented data, a few steps."""
     torch.manual_seed(0)
     d = invented(64)
-    x, who = cdata.prepare(torch.randn(64, 12, 1000), cdata.photo_mask().expand(64, -1, -1)), joint.patient_inputs(d)
+    x, who = cdata.prepare(torch.randn(64, 12, 1000), cdata.photo_mask().expand(64, -1, -1)), joint.patient_inputs(d, model.CANDIDATES)
     y_patterns, y_outcome = torch.randint(0, 2, (64, 6)).float(), torch.tensor(d["chest_pain"].eq(1).to_numpy()).float()
     y_patterns[32:], y_outcome[:32] = torch.nan, torch.nan
     net = joint.JointNet(ECGNet(widths=(8, 8), blocks=1), who.shape[1], drop=0.0)
@@ -292,6 +333,9 @@ def test_commands_end_to_end(tmp_path, monkeypatch, capsys):
 
     cohort.main()
     saved = pd.read_csv(out / "cohort.csv")
+    monkeypatch.setattr("sys.argv", ["explore", "--complaints"])
+    explore.main()
+    assert set(pd.read_csv(out / "PRIVATE_complaints.csv").columns) == {"chiefcomplaint", "gives_away", *model.SYMPTOMS}
     assert not {"chiefcomplaint", "hadm_id", "intime", "icd_code"} & set(saved.columns)
     wanted = (out / "ecg_files.txt").read_text()
     assert wanted.count("url = ") == wanted.count("output = ") == 2 * (len(saved) - 30)  # not those already on disk
@@ -310,6 +354,9 @@ def test_commands_end_to_end(tmp_path, monkeypatch, capsys):
     with pytest.raises(SystemExit, match="until it finishes"):  # an interrupted ECG step
         study.main()
     (out / "ecg_photo.done").write_text("")
+    with pytest.raises(SystemExit, match="fusion.select"):
+        study.main()
+    (out / "fields_photo.json").write_text(json.dumps({"fields": model.SHORT_LIST}))
     for step in ("fit", "test"):
         monkeypatch.setattr("sys.argv", ["study", step])
         study.main()

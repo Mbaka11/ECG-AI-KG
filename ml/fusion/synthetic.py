@@ -56,8 +56,8 @@ def write(root: Path, visits: int = 200, signals: bool = True, seed: int = 0) ->
     save("ed/edstays", subject_id=who, hadm_id=hadm, stay_id=stay, intime=intime, outtime=intime + pd.Timedelta(hours=6),
          gender=[sex[p] for p in who], race="INVENTED", arrival_transport="WALK IN",
          disposition=np.where(admitted, "ADMITTED", "HOME"))
-    save("ed/triage", subject_id=who, stay_id=stay, temperature=98.0, heartrate=vital(85, 18), resprate=18,
-         o2sat=np.minimum(vital(97, 2), 100), sbp=vital(132, 22), dbp=vital(76, 14), pain="5", acuity=3, chiefcomplaint=text)
+    save("ed/triage", subject_id=who, stay_id=stay, temperature=vital(98, 1), heartrate=vital(85, 18), resprate=vital(18, 3),
+         o2sat=np.minimum(vital(97, 2), 100), sbp=vital(132, 22), dbp=vital(76, 14), pain=rng.choice(["0", "5", "8", "13", "unable"], visits), acuity=3, chiefcomplaint=text)
     save("ed/diagnosis", subject_id=who, stay_id=stay, seq_num=1, icd_code="R079", icd_version=10, icd_title="INVENTED")
     a = np.flatnonzero(admitted)
     save("hosp/diagnoses_icd", subject_id=who[a], hadm_id=hadm[a], seq_num=1,
