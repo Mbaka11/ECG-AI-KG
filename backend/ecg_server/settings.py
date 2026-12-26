@@ -19,7 +19,8 @@ ML_DIR = REPO / "ml"
 # data/ is git-ignored, so a git worktree does not have it: point ECG_DATA_DIR to the main checkout.
 DATA_DIR = Path(os.environ.get("ECG_DATA_DIR", REPO / "data"))
 DIGITISER_DIR = Path(os.environ.get("ECG_DIGITISER_DIR", DATA_DIR / "third_party/ECG-Digitiser"))
-CLASSIFIER_DIR = Path(os.environ.get("ECG_CLASSIFIER_DIR", DATA_DIR / "classifier"))  # decision.json and weights
+# decision.json and weights. The first model is still in data/classifier: set ECG_CLASSIFIER_DIR to go back to it.
+CLASSIFIER_DIR = Path(os.environ.get("ECG_CLASSIFIER_DIR", DATA_DIR / "classifier_v2"))
 _VENV = DATA_DIR / "third_party/venv-digitiser"
 WORKER_PYTHON = Path(os.environ.get(
     "ECG_DIGITISER_PYTHON", _VENV / ("Scripts/python.exe" if sys.platform == "win32" else "bin/python")))
