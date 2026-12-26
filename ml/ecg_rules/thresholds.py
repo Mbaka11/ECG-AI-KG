@@ -11,6 +11,12 @@ Do not add numbers elsewhere in the package.
 CITED = "CITED"
 PENDING_REVIEW = "PENDING_REVIEW"
 
+# --- Beat detection (technical, not clinical) ---------------------------------
+# A detected beat with less than this fraction of the slope of the strip's steep beats is baseline
+# noise. Chosen on PTB-XL folds 1-8 (docs/eval/signal-defects.md): from 0.20 up, small ventricular
+# beats start to disappear. PENDING_REVIEW on local recordings.
+FLAT_BEAT_FRACTION = 0.15
+
 # --- Rate -------------------------------------------------------------------
 # docs/research/01-clinical-domain.md s1 table / s2.6: <60 bradycardia, >100 tachycardia
 # (textbook definitions; the note itself marks them Unverified).

@@ -13,6 +13,8 @@ from pathlib import Path
 
 import numpy as np
 
+from digitise.clean_mask import drop_stray_pixels
+
 DIG_DIR = Path(os.environ.get("ECG_DIGITISER_DIR",
                               Path(__file__).resolve().parents[2] / "data/third_party/ECG-Digitiser"))
 MODEL = DIG_DIR / "models/M3/nnUNet_results/Dataset500_Signals/nnUNetTrainer__nnUNetPlans__2d"
@@ -49,7 +51,8 @@ class Digitiser:
         # Feeding just that channel gives the same mask three times faster.
         data = img[:1].numpy()[None].astype(np.float32)
         seg = self.pred.predict_single_npy_array(data, {"spacing": (999, 1, 1)}, None, None, False)
-        mask = torch.from_numpy(np.asarray(seg).astype(np.uint8)).reshape(1, *img.shape[1:])
+        clean = drop_stray_pixels(np.asarray(seg).astype(np.uint8).reshape(img.shape[1:]))
+        mask = torch.from_numpy(clean)[None]
 
         masks, pos, _ = up.cut_binary(mask, img)
         widths = [m.shape[2] for m in masks.values() if m is not None]

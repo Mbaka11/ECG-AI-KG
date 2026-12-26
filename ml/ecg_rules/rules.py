@@ -41,7 +41,9 @@ def bradycardia(r: Rhythm) -> RuleResult:
 def irregular_af(r: Rhythm) -> RuleResult:
     th = dict(rr_cv=T.AF_RR_CV, rmssd_ratio=T.AF_RMSSD_RATIO, min_beats=T.AF_MIN_BEATS, rapid_bpm=T.AF_RAPID_BPM)
     src = f"PENDING_REVIEW (irregularity cut-offs uncited); urgency draft from {_R01} s2.2, s3"
-    if r.rr_cv is None or r.rmssd_ratio is None or len(r.peaks) < T.AF_MIN_BEATS:
+    # Dropping a false beat must never switch this rule off, so its minimum counts the beats found
+    # before the drop: the same strips are evaluated as without it.
+    if r.rr_cv is None or r.rmssd_ratio is None or max(len(r.peaks), r.n_detected) < T.AF_MIN_BEATS:
         return RuleResult("irregular_af", False, "Not evaluated: too few beats", Urgency.GREEN,
                           dict(n_beats=len(r.peaks)), th, src)
     hit = r.rr_cv > T.AF_RR_CV and r.rmssd_ratio > T.AF_RMSSD_RATIO

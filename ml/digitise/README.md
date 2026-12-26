@@ -15,6 +15,7 @@ cardiologist review.
 | `render_page.py` | A plain matplotlib page renderer. Kept as a **negative result**: the pretrained model mis-segments it badly (see below). |
 | `crop_page.py`, `crop_photos.py` | Find the ECG grid in a phone photo, remove background and perspective; prepare a folder of print-pack photos. |
 | `fast_digitise.py`, `run_variants.py` | Same digitiser with the network kept in memory (about 2-5 s per cropped photo), on several versions of the same photos. |
+| `clean_mask.py` | Removes stray mask pixels that made short leads come back as 5000 stretched samples. |
 | `score_variants.py` | Signal quality and urgency agreement per photo; read by `notebooks/04_phone_photos.ipynb`. |
 | `metrics.py`, `eval_synthetic.py` | SNR (dB) and Pearson r per lead, with column placement and a ±50-sample lag search ("project definition", close to but not the official PhysioNet scorer). Tests: `tests/test_digitise_metrics.py`. |
 
