@@ -17,7 +17,7 @@ Where the draft lives:
 
 | What | File |
 |---|---|
-| UI strings (195 keys, one table: English, Russian, Kyrgyz) | [`mobile/tool/gen_arb.py`](../../mobile/tool/gen_arb.py) |
+| UI strings (204 keys, one table: English, Russian, Kyrgyz) | [`mobile/tool/gen_arb.py`](../../mobile/tool/gen_arb.py) |
 | Generated Kyrgyz ARB (do not edit by hand) | [`mobile/lib/l10n/app_ky.arb`](../../mobile/lib/l10n/app_ky.arb) |
 | Findings and headlines of real results | [`mobile/lib/data/real_case.dart`](../../mobile/lib/data/real_case.dart) |
 | Demo findings and action steps (3rd `LocalText` argument) | [`mobile/lib/data/demo_cases.dart`](../../mobile/lib/data/demo_cases.dart) |
@@ -224,6 +224,33 @@ say what was *not* checked (`patternsUnavailable`), what to do with a poor photo
 | Pattern of a thickened heart muscle (hypertrophy) | Признаки утолщения сердечной мышцы (гипертрофии) | Жүрөк булчуңунун калыңдашынын белгилери (гипертрофия) |
 | Suspected atrial fibrillation | Подозрение на фибрилляцию предсердий | Фибрилляция предсердий болушу мүмкүн |
 | A pattern to check | Признак, который нужно проверить | Текшериле турган белги |
+
+## 4c. Build for phone tests (2026-12-26), RU and KY to review
+
+Shown only in the build for the [test-access mode](../contracts/analysis-v1.md#5-test-access-mode). Machine-drafted, the Russian
+too. Most important: `testPagesOnly` and the login page must clearly forbid a real patient's ECG.
+
+| Key | English | Russian | Kyrgyz draft |
+|---|---|---|---|
+| `testPagesOnly` | Test version: printed test pages only. No real patient ECG. | Тестовая версия: только печатные тестовые листы. Не ЭКГ реального пациента. | Сыноо версиясы: басылган сыноо барактары гана. Чыныгы бейтаптын ЭКГсы эмес. |
+| `welcomeBodyTest` | Take a photo of a printed test page. The app shows how urgent the ECG may be and what to do next. The photo goes over the internet to the test server of the project, which reads it and does not keep it. | Сфотографируйте печатный тестовый лист. Приложение покажет, насколько срочной может быть ЭКГ, и что делать дальше. Фото передаётся через интернет на тестовый сервер проекта, который читает его и не хранит. | Басылган сыноо барагын сүрөткө тартыңыз. Колдонмо ЭКГ канчалык шашылыш болушу мүмкүн экенин жана мындан ары эмне кылуу керегин көрсөтөт. Сүрөт интернет аркылуу долбоордун сыноо серверине жөнөтүлөт, ал аны окуйт жана сактабайт. |
+| `dataTextTest` | On this phone: the result, lead II, age group, sex and symptoms for the last 50 cases. The photo is not kept. No names or ID numbers. For the analysis the photo goes over the internet to the test server of the project, which does not keep it. The internet service in between may technically be able to see it: use printed test pages only. Age, sex and symptoms are not sent. | На телефоне: результат, отведение II, возрастная группа, пол и симптомы последних 50 случаев. Фото не сохраняется. Без имён и номеров документов. Для анализа фото передаётся через интернет на тестовый сервер проекта, который его не хранит. Промежуточный интернет-сервис технически может его увидеть: снимайте только печатные тестовые листы. Возраст, пол и симптомы не передаются. | Ушул телефондо: акыркы 50 учурдун жыйынтыгы, II отведениеси, жаш тобу, жынысы жана симптомдору. Сүрөт сакталбайт. Аты-жөнү жана документ номерлери жок. Талдоо үчүн сүрөт интернет аркылуу долбоордун сыноо серверине жөнөтүлөт, ал аны сактабайт. Ортодогу интернет кызматы аны техникалык жактан көрүшү мүмкүн: басылган сыноо барактарын гана тартыңыз. Жашы, жынысы жана симптомдор жөнөтүлбөйт. |
+| `serverFixed` | Test server of the project. This version uses no other address. | Тестовый сервер проекта. Другие адреса эта версия не использует. | Долбоордун сыноо сервери. Бул версия башка даректи колдонбойт. |
+| `serverLogin` | Log in again | Войдите снова | Кайра кириңиз |
+| `failLogin` | The login has ended. Reload the page and log in, then take the photo again. | Вход больше не действует. Обновите страницу, войдите и сделайте фото снова. | Кирүү мөөнөтү бүттү. Баракчаны жаңыртып, кайра кирип, сүрөттү кайра тартыңыз. |
+| `failTooOften` | Too many photos in a short time. Wait a minute. | Слишком много фото за короткое время. Подождите минуту. | Кыска убакытта өтө көп сүрөт жөнөтүлдү. Бир мүнөт күтүңүз. |
+| `failUnreachableTest` | The test server does not answer. It works only during the agreed session. Try again, or reload the page. | Тестовый сервер не отвечает. Он работает только во время согласованной сессии. Повторите или обновите страницу. | Сыноо сервери жооп бербей жатат. Ал макулдашылган убакта гана иштейт. Кайра аракет кылыңыз же баракчаны жаңыртыңыз. |
+| `failModelTest` | The server could not load its model. Tell the person who runs the test. | Сервер не смог загрузить модель. Сообщите тому, кто проводит тест. | Сервер моделди жүктөй алган жок. Сыноону өткөргөн адамга айтыңыз. |
+
+Login page (`backend/ecg_server/access.py`):
+
+| English | Russian | Kyrgyz draft |
+|---|---|---|
+| Printed test pages only. No real patient ECG. | Только распечатанные тестовые страницы. Не ЭКГ реального пациента. | Басып чыгарылган сыноо барактары гана. Чыныгы бейтаптын ЭКГсы эмес. |
+| Access code | Код доступа | Кирүү коду |
+| Log in | Войти | Кирүү |
+| Wrong code. | Неверный код. | Код туура эмес. |
+| Too many attempts. Wait 5 minutes. | Слишком много попыток. Подождите 5 минут. | Аракеттер өтө көп. 5 мүнөт күтүңүз. |
 
 ## 5. Review procedure
 
