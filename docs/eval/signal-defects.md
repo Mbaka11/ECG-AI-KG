@@ -51,10 +51,14 @@ false beats. At 20 % the first small ventricular beats disappear, so we stopped 
 On our 149 cropped photos, with holes bridged as the server does: "less urgent than the truth" 3 -> 0, "more urgent"
 0 -> 1, same urgency 143 -> 145, refused 3 -> 3. The truth itself changed for pages 20 and 25.
 
-**Found on the way, not changed: strips with fewer than 8 beats are never checked for irregularity**
+**Found on the way, not changed in that PR: strips with fewer than 8 beats are never checked for irregularity**
 (`AF_MIN_BEATS`). 62 of the 21 799 records are green although their intervals exceed both cut-offs;
-at least 13 are labelled AF. In 10 s, 8 beats means about 48/min: slow AF can be shown green. To be decided
-with the cardiologist.
+at least 13 are labelled AF. In 10 s, 8 beats means about 48/min: slow AF can be shown green.
+
+**Changed afterwards (`AF_MIN_BEATS_YELLOW`).** Strips with 4 to 7 beats are now checked with the same cut-offs, and are yellow at
+most. Measured again on the merged code, all 21 799 records: 59 go from green to yellow and nothing else changes. Of these 59, 10 are
+labelled AF, 1 atrial flutter, 4 normal. AF records not shown green: 1348 -> 1358 of 1514. On our 149 cropped photos no
+urgency changes. To be confirmed by the cardiologist (OPEN_QUESTIONS C20).
 
 ## 2. Stretched short leads
 

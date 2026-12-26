@@ -99,6 +99,8 @@ C18. ⬜ What does "act first" inside yellow mean in practice (call now, transpo
     unnecessary referrals are acceptable for one missed infarction?
 C19. ⬜ Can a feldsher reliably judge "anginal pain", "cold and clammy" and "lung oedema", and is the
     order of the questions right for a real visit?
+C20. ⬜ A slow strip (4 to 7 beats in 10 s) with irregular intervals is now yellow, "possible AF". Is yellow
+    right, and are the irregularity cut-offs acceptable with so few beats?
 
 ## D. Answered
 

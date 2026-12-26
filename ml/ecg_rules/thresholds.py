@@ -33,6 +33,9 @@ BRADY_YELLOW_BPM = 40.0
 AF_RR_CV = 0.12                 # PENDING_REVIEW
 AF_RMSSD_RATIO = 0.15           # PENDING_REVIEW
 AF_MIN_BEATS = 8                # PENDING_REVIEW (a strip is about 10 s)
+# Below AF_MIN_BEATS (under about 48/min) the same cut-offs are still checked, down to this many beats, but the
+# result is yellow at most. Before, such strips were never checked, so a slow AF could be green.
+AF_MIN_BEATS_YELLOW = 4         # PENDING_REVIEW: same as MIN_BEATS, below which the strip is grey anyway
 # research 01 s3 table (draft): "rapid" AF is >110-120 bpm; red if rapid AND wide QRS (s2.2).
 AF_RAPID_BPM = 110.0
 
