@@ -42,7 +42,26 @@ Passing only allows a proposal: the server keeps its model until the maintainer 
 - Nothing here measures acute infarction: that is the study in `ml/acute/`.
 
 ## Results
-None yet.
+Run on 2026-12-26. **No gain: rule 1 is not met, the study stops there and fold 10 stays closed.** The present model is kept.
+
+70,032 ECGs downloaded, 69,122 kept (786 with missing samples, 124 with a flat lead): 65,687 to learn, 3,435 to watch, 71 statements.
+The three pre-trainings reached a mean AUROC of 0.968 to 0.969 on the statements.
+
+Fold 9, photo format, three-seed ensembles, difference with the present model [paired 95 % interval over patients]:
+
+| | Present | `pre_lr1` | `pre_lr3` (candidate) |
+|---|---|---|---|
+| Mean of macro and MI AUROC | 0.9411 | 0.9396, -0.0015 [-0.0043, +0.0015] | 0.9407, -0.0004 [-0.0030, +0.0020] |
+| Macro AUROC | 0.9433 | 0.9441, +0.0008 [-0.0009, +0.0024] | 0.9440, +0.0007 [-0.0010, +0.0026] |
+| MI AUROC | 0.9390 | 0.9351, -0.0039 [-0.0084, +0.0010] | 0.9374, -0.0016 [-0.0057, +0.0023] |
+
+The gain needed was +0.003. For the candidate, the upper end of the interval (+0.0020) is below it.
+
+The pre-trained weights were really used: after one epoch of fine-tuning, `pre_lr3` had a macro AUROC of 0.875 to 0.883, against 0.818 to 0.828
+for the same recipe from scratch. The head start is gone by the end of training. Looked at after the decision, this suggests a gain might exist
+with fewer PTB-XL labels, or fewer epochs; neither was tested. The result holds for this network, these machine statements and this recipe only.
+
+The photos were not scored either: they belong to step 2.
 
 ## Deviations
-None yet.
+None.
