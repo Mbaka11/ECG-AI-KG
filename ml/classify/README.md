@@ -28,8 +28,8 @@ Plan, all results and deviations: [STUDY.md](STUDY.md). Walkthrough: `notebooks/
 - **Reading each lead alone in the first layers: a clear gain.** Fold 10, photo format: MI AUROC 0.903 -> 0.931, difference
   +0.028 [+0.020, +0.037]; MI specificity 0.85 -> 0.90 at the same sensitivity (0.79). Phone photos: MI AUROC 0.73 -> 0.80, difference
   +0.071 [-0.016, +0.162], not conclusive, and NORM photos with an abnormal flag do not decrease (14 against 12 of 32).
-- The new model is in `data/classifier_v2/`, with the same files as `data/classifier/`. **It is not the default**: the server uses it
-  when `ECG_CLASSIFIER_DIR` points there.
+- The new model is in `data/classifier_v2/`, with the same files as `data/classifier/`. **The server uses it by default since
+  2026-12-25**; set `ECG_CLASSIFIER_DIR` to `data/classifier` to go back to the first one.
 ```
 python -m classify.study screen                              # 17 runs
 python -m classify.study one leads 2
@@ -41,7 +41,7 @@ python -m classify.compare subgroups mixed demo              # MI by sex and age
 python -m classify.compare freeze combined                   # thresholds, fold 9
 python -m classify.compare test                              # fold 10 and photos, refuses to run twice
 ```
-Everything below describes the **current** model, `data/classifier/`.
+Everything below describes the **first** model, `data/classifier/`.
 
 ## Method
 - **Labels.** A listed SCP statement counts whatever its likelihood (0 means "not stated" in PTB-XL).
