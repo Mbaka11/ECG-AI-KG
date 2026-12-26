@@ -10,7 +10,7 @@ dev = ["pytest"]
 eval = ["requests", "beautifulsoup4"]
 # image -> rules glue (ml/digitise); the digitiser itself runs in its own venv, see ml/digitise/README.md
 digitise = ["wfdb"]
-# disease-pattern classifier (ml/classify)
+# disease-pattern classifier (ml/classify) and the late-fusion study (ml/fusion)
 classify = ["torch", "pandas", "scikit-learn", "wfdb"]
 
 [build-system]
@@ -18,7 +18,7 @@ requires = ["setuptools>=61"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
-packages = ["ecg_rules", "digitise", "classify", "quality"]
+packages = ["ecg_rules", "digitise", "classify", "quality", "fusion"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
