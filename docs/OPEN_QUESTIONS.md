@@ -39,6 +39,8 @@ A6. ⬜ Can you obtain the **unified emergency-care algorithms and referral rout
    [research 17](research/17-clinical-risk-fusion.md).)*
 A7. ⬜ Do FAPs have a working **blood pressure monitor and pulse oximeter**, and is any rapid
    troponin test available? *(Decides which fields the detailed form may ask.)*
+A8. ⬜ Which **phones do feldshers really use** (model, or memory and Android version), and are they their own?
+   *(Decides the lowest phone for the offline analysis; from [research 19](research/19-offline-on-device.md).)*
 
 ## B. Research first — ask only if we find nothing
 
