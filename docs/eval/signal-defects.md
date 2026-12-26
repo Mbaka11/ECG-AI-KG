@@ -129,6 +129,8 @@ rhythm urgency equals that of the true signal in 24 of 24.
 - Shadows are synthetic: no photo of a real hard shadow exists yet. One phone, one table, one page style.
 - A page refused for "only a part of the grid" gets `reject` / `no_page` from `check_photo`, not `retake` as before,
   because `find_grid` reports no page at all. The answer stays grey either way; the wording may need a look.
+- Since 2026-12-26 a page whose grid lines can be followed into the shadow is analysed even without a blank margin
+  (`digitise/grid_lattice.py`, see `ml/digitise/README.md` section D); the shadow tables above are older.
 - Full page finding now takes about 0.4 s instead of 0.3 s (CPU, one thread).
 - `ml/quality/README.md` still says that a hard shadow is always refused; that is no longer true.
 
