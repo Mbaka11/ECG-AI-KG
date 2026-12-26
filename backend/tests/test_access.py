@@ -1,6 +1,7 @@
 """Test-access mode (contract section 5): host, login, origin, limits, headers, logs. Fake network, no tunnel."""
 
 import logging
+import mimetypes
 
 import pytest
 from ecg_server import access as A
@@ -182,6 +183,13 @@ def test_developer_parts_are_hidden(make, photo):
     assert "developer page" not in c.get("/").text
     for path in ("/../private.txt", "/%2e%2e/private.txt", "/..%5cprivate.txt", "//private.txt"):
         assert "private" not in c.get(path).text
+
+
+def test_types_do_not_depend_on_the_windows_registry(make):
+    mimetypes.add_type("text/plain", ".js")  # seen on the PC of the project: the browser then refuses the app
+    c = make()
+    login(c)
+    assert c.get("/main.dart.js").headers["content-type"].startswith("text/javascript")
 
 
 def test_headers(make):

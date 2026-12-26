@@ -10,6 +10,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 import logging
+import mimetypes
 import os
 import re
 import secrets
@@ -24,6 +25,7 @@ from urllib.parse import parse_qs
 from starlette.datastructures import Headers, MutableHeaders
 from starlette.requests import cookie_parser
 from starlette.responses import HTMLResponse, JSONResponse, RedirectResponse
+from starlette.staticfiles import StaticFiles
 
 from . import settings
 
@@ -117,6 +119,18 @@ class Access:
     @classmethod
     def load(cls, host: str, web: Path | None = None, code_file: Path | None = None) -> Access:
         return cls(check_host(host), load_code(code_file), check_web(web or WEB_DIR))
+
+
+# Python reads these from the Windows registry, where another program may have made `.js` a plain text: with
+# `nosniff` the browser then refuses to run the app.
+_TYPES = {".html": "text/html", ".js": "text/javascript", ".json": "application/json", ".wasm": "application/wasm",
+          ".css": "text/css", ".png": "image/png", ".ttf": "font/ttf", ".otf": "font/otf", ".woff2": "font/woff2"}
+
+
+def web_files(folder: Path) -> StaticFiles:
+    for ending, kind in _TYPES.items():
+        mimetypes.add_type(kind, ending)
+    return StaticFiles(directory=folder, html=True)
 
 
 class Window:
@@ -277,6 +291,7 @@ class Gate:
             own = f"https://{self.access.host}" if public else f"http://{headers['host'].lower()}"
             if (headers.get("origin", own).lower() != own
                     or headers.get("sec-fetch-site", "same-origin") not in ("same-origin", "none")):
+                await _read(receive, settings.MAX_BODY_BYTES, keep=False)
                 return _error(403, "forbidden_origin", "Sent by a page of another site.")
         if path == "/login" and method == "POST":
             return await self._login(receive, now, public)
@@ -290,6 +305,10 @@ class Gate:
                 await _read(receive, settings.MAX_BODY_BYTES, keep=False)
                 return _error(429, "rate_limited", "Too many requests in a short time.", wait)
             window.add(now)
+        size = headers.get("content-length", "0")
+        if not size.isdecimal() or int(size) > settings.MAX_BODY_BYTES:  # the rest is counted by BodyLimit
+            await _read(receive, 2 * settings.MAX_BODY_BYTES, keep=False)
+            return _error(413, "too_large", "The photo is larger than 20 MB.")
         return RedirectResponse("/", 303) if path == "/login" else None
 
     @staticmethod

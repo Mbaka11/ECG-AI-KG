@@ -17,10 +17,9 @@ from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException
 from starlette.formparsers import MultiPartParser
 from starlette.middleware.trustedhost import TrustedHostMiddleware
-from starlette.staticfiles import StaticFiles
 
 from . import API_VERSION, __version__, schemas, settings
-from .access import MAX_REQUESTS, Access, Gate
+from .access import MAX_REQUESTS, Access, Gate, web_files
 from .digitiser import NetworkProcess, NotReady
 from .page import flatten
 from .photo_io import PhotoError, decode_photo, parse_corners
@@ -154,7 +153,7 @@ def create_app(network=None, quality=None, access: Access | None = None) -> Fast
         }
 
     if access:  # the web app instead of the developer page; last, because it takes every other address
-        app.mount("/", StaticFiles(directory=access.web, html=True))
+        app.mount("/", web_files(access.web))
         return app
 
     # Developer page, not part of the contract.
