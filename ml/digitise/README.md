@@ -14,6 +14,7 @@ cardiologist review.
 | `imagekit_page.py` | Renders WFDB records as ECG-Image-Kit pages (the style the weights were trained on) for synthetic tests with ground truth. |
 | `render_page.py` | A plain matplotlib page renderer. Kept as a **negative result**: the pretrained model mis-segments it badly (see below). |
 | `crop_page.py`, `crop_photos.py` | Find the ECG grid in a phone photo, remove background and perspective; prepare a folder of print-pack photos. |
+| `grid_lattice.py` | Second way to find the grid, from its own lines, for light tables (section D). Used by `crop_page.py` when the first one fails or is not credible. |
 | `fast_digitise.py`, `run_variants.py` | Same digitiser with the network kept in memory (about 2-5 s per cropped photo), on several versions of the same photos. |
 | `clean_mask.py` | Removes stray mask pixels that made short leads come back as 5000 stretched samples. |
 | `score_variants.py` | Signal quality and urgency agreement per photo; read by `notebooks/04_phone_photos.ipynb`. |
@@ -148,3 +149,35 @@ $PY -m digitise.crop_photos ../data/photos_inbox ../data/photo_pack ../data/phot
 $PY -m digitise.run_variants ../data/photo_work pages crop raw ref gray:3 bw:3 flat:3
 .venv/Scripts/python.exe -m digitise.score_variants ../data/photo_work ../data/photo_work/index.csv ../data/photo_pack
 ```
+
+### D. Light tables (2026-12-26)
+
+The first method needs a sheet brighter than the table. When its four sides are not credible (grid just inside,
+blank band just outside, all along), `grid_lattice.py` numbers the grid lines themselves and follows them to
+their ends. Nothing is returned if a side is cut by the photo, if the lines come back beyond a gap (glare), or if
+fewer than 90 % of the expected pieces of line are seen. No network, no training, CPU.
+
+Test: the dark mat of our real photos replaced by a **simulated** table. Right = every corner within 2 % of the
+page width. Right / failure / **wrong**:
+
+| Table | Developed on (50 photos), before | after | Held out (99 photos), before | after |
+|---|---|---|---|---|
+| The real dark mat | 50 / 0 / 0 | 50 / 0 / 0 | 99 / 0 / 0 | 99 / 0 / 0 |
+| Dark | 50 / 0 / 0 | 50 / 0 / 0 | 99 / 0 / 0 | 99 / 0 / 0 |
+| Mid grey | 40 / 0 / **10** | 50 / 0 / 0 | 80 / 0 / **19** | 99 / 0 / 0 |
+| Light wood | 46 / 2 / **2** | 50 / 0 / 0 | 94 / 3 / **2** | 99 / 0 / 0 |
+| Beige cloth | 40 / 3 / **7** | 50 / 0 / 0 | 82 / 4 / **13** | 98 / 1 / 0 |
+| White tiles | 0 / 13 / **37** | 48 / 2 / 0 | 4 / 23 / **72** | 95 / 4 / 0 |
+| White table | 0 / 13 / **37** | 48 / 2 / 0 | 0 / 22 / **77** | 95 / 4 / 0 |
+| White, no shadow around the sheet | 0 / 4 / **46** | 48 / 2 / 0 | 0 / 10 / **89** | 95 / 4 / 0 |
+
+- All the failures are the 6 **folded** pages: their lines are not one smooth grid.
+- The corners of the 149 original photos (dark mat) are unchanged, to the pixel.
+- Time (CPU, 2 threads): same as before on dark tables, about 0.5 s more on white ones, up to 4 s before a refusal.
+- 110 harder montages (10 photos): hard shadow, grid cut by the photo, band of glare, no blank margin, table without
+  a page, blur. One crop beyond the 2 % limit (2.05 %).
+
+Limits: simulated tables, not photos of light tables; one page style, one phone. "Right" is measured against the
+corners the first method finds on the dark mat. A blank sheet lying straight over a part of the grid looks like
+the end of the grid: it cannot be told apart. A sheet without blank margin on a dark patterned table is now
+refused if its lines cannot be followed either.
