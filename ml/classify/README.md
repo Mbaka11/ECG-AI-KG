@@ -15,10 +15,33 @@ python -m classify.train --name full_s0 --p-photo 0          # reference: comple
 python -m classify.evaluate select                           # fold 9: model choice and thresholds
 python -m classify.evaluate test                             # fold 10 and the phone photos
 python -m classify.predict ../data/photo_work/sig/crop/IMG_9046.npz
-python -m pytest tests/test_classify.py
+python -m pytest tests/test_classify.py tests/test_classify_demo.py
 ```
+In a git worktree, `data/` is missing: set `ECG_DATA_DIR=<main checkout>/data`.
 Everything is written to `data/classifier/` (git-ignored). Training takes 6-9 minutes per run on an
 RTX 3060 Ti.
+
+## Second study: age, sex and hyperparameters
+Plan, all results and deviations: [STUDY.md](STUDY.md). Walkthrough: `notebooks/06_classifier_age_sex.ipynb`.
+- **Age and sex as inputs: no gain** (MI AUROC +0.002 [-0.001, +0.006] on fold 9), and MI sensitivity in women under 50 falls from
+  11 to 6 of 17. The code accepts them (`age`, `sex`, `age_band`, all optional), but the proposed model does not use them.
+- **Reading each lead alone in the first layers: a clear gain.** Fold 10, photo format: MI AUROC 0.903 -> 0.931, difference
+  +0.028 [+0.020, +0.037]; MI specificity 0.85 -> 0.90 at the same sensitivity (0.79). Phone photos: MI AUROC 0.73 -> 0.80, difference
+  +0.071 [-0.016, +0.162], not conclusive, and NORM photos with an abnormal flag do not decrease (14 against 12 of 32).
+- The new model is in `data/classifier_v2/`, with the same files as `data/classifier/`. **It is not the default**: the server uses it
+  when `ECG_CLASSIFIER_DIR` points there.
+```
+python -m classify.study screen                              # 17 runs
+python -m classify.study one leads 2
+python -m classify.study combine leads mi3                   # 6 runs
+python -m classify.compare screen
+python -m classify.compare candidates demo leads combined combined_demo
+python -m classify.compare candidates combined --against leads
+python -m classify.compare subgroups mixed demo              # MI by sex and age
+python -m classify.compare freeze combined                   # thresholds, fold 9
+python -m classify.compare test                              # fold 10 and photos, refuses to run twice
+```
+Everything below describes the **current** model, `data/classifier/`.
 
 ## Method
 - **Labels.** A listed SCP statement counts whatever its likelihood (0 means "not stated" in PTB-XL).
@@ -75,10 +98,11 @@ MI photos that the rhythm rules coloured GREEN: 30 (11 records); 24 get the MI f
 - False MI flags on the photo set come mostly from AF, bundle branch block, tachycardia and WPW records.
 - The complete signal scores slightly *below* the photo format. Checked on fold 9: no leak (hidden samples have
   no effect, shuffled records give chance), and reading the complete signal as four photo-like views recovers the
-  gap. Likely cause, not proven: 12 simultaneous leads are squeezed too early in the first layer.
+  gap. Likely cause: 12 simultaneous leads are squeezed too early in the first layer. The second study supports it (0.939 for
+  both formats once each lead is read alone first).
 - Only 3x4 pages at 25 mm/s and 10 mm/mV. VT/VF and complete AV block are not outputs.
 - `digitised_to_input` repairs one digitiser artefact (a short lead returned as 5000 stretched samples; lead aVR in
   23 of the 141 photos). It was found by comparing photo signals with the true ones, without looking at labels
   or predictions, but it was developed on the photo set.
 - Protocol differences ([PROTOCOL](../../docs/eval/PROTOCOL.md)): PTB-XL superclasses instead of the final finding
-  list, no external test set, no abstention rule, no subgroup report yet.
+  list, no external test set, no abstention rule. Results by sex and age: STUDY.md.

@@ -9,11 +9,12 @@ from __future__ import annotations
 
 import json
 import sys
+from pathlib import Path
 
 import numpy as np
 import torch
 
-from classify.data import CLASSES, OUT, digitised_to_input
+from classify.data import CLASSES, OUT, digitised_to_input, encode_demo
 from classify.evaluate import ensemble, usable_leads
 
 WORDING = {
@@ -37,11 +38,16 @@ def describe(prob: dict[str, float], thresholds: dict[str, float], n_leads: int)
     return {"findings": findings or [NO_FINDING], "probabilities": prob, "leads_read": n_leads, "note": NOTE}
 
 
-def predict_page(sig: dict[str, np.ndarray], rule: str = "f1") -> dict:
-    """sig: {lead: mV at 500 Hz} from the digitiser. rule: `f1` or `sens90` thresholds."""
-    decision = json.loads((OUT / "decision.json").read_text())
+def predict_page(sig: dict[str, np.ndarray], rule: str = "f1", age: float | None = None, sex: str | None = None,
+                 age_band: str | None = None, out: Path = OUT) -> dict:
+    """sig: {lead: mV at 500 Hz} from the digitiser. rule: `f1` or `sens90` thresholds.
+
+    age, sex ("male" / "female") and age_band ("<40", "40-64", "65+") are optional, and only used by a model
+    trained with them."""
+    decision = json.loads((out / "decision.json").read_text())
     mv, mask = digitised_to_input(sig)
-    p = ensemble(decision["models"], torch.from_numpy(mv[None]), torch.from_numpy(mask[None]))[0]
+    p = ensemble(decision["models"], torch.from_numpy(mv[None]), torch.from_numpy(mask[None]), out,
+                 np.array([encode_demo(age, sex, age_band)]))[0]
     return describe({c: round(float(v), 3) for c, v in zip(CLASSES, p)}, decision["thresholds"]["photo"][rule],
                     int(usable_leads(mask).sum()))
 

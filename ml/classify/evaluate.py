@@ -19,17 +19,18 @@ import pandas as pd
 import torch
 from sklearn.metrics import average_precision_score, precision_recall_curve, roc_auc_score
 
-from classify.data import CLASSES, OUT, ROOT, digitised_to_input, load_signals, load_table, photo_mask
+from classify.data import CLASSES, DATA, OUT, digitised_to_input, load_signals, load_table, photo_mask
 from classify.train import aurocs, load_model, predict
 
 FULL = torch.ones(12, 1000, dtype=torch.bool)
 FORMATS = {"full": FULL, "photo": photo_mask()}
-PHOTO_WORK, PACK = ROOT / "data" / "photo_work", ROOT / "data" / "photo_pack"
+PHOTO_WORK, PACK = DATA / "photo_work", DATA / "photo_pack"
 STATS = ["auroc", "auprc", "sens", "spec", "ppv", "f1"]
 
 
-def ensemble(names: list[str], mv: torch.Tensor, mask: torch.Tensor, out: Path = OUT) -> np.ndarray:
-    return np.mean([predict(load_model(n, out), mv, mask) for n in names], axis=0)
+def ensemble(names: list[str], mv: torch.Tensor, mask: torch.Tensor, out: Path = OUT,
+             demo: np.ndarray | None = None) -> np.ndarray:
+    return np.mean([predict(load_model(n, out), mv, mask, demo=demo) for n in names], axis=0)
 
 
 # --- fold 9: thresholds -------------------------------------------------------------------------
