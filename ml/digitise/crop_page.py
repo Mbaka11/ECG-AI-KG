@@ -166,12 +166,13 @@ def _goes_on(raw: np.ndarray, texture: np.ndarray, blank: float, q: np.ndarray) 
 def _credible(texture: np.ndarray, q: np.ndarray) -> bool:
     """Is there grid just inside the four sides, all along, and a blank band just outside?
 
-    On dark tables: inside 0.94 or more, outside 0.99 or more of each side (50 photos).
+    On dark tables: inside 0.94 or more, outside 0.93 or more of each side (50 photos).
     """
-    if not np.isfinite(q).all():
-        return False
     h, w = texture.shape
-    q = _order(np.asarray(q, np.float32))
+    q = np.asarray(q, np.float32)
+    if not np.abs(q).max() < 4 * max(h, w):  # two almost parallel sides, or not a number
+        return False
+    q = _order(q)
     middle = q.mean(0) + 0.7 * (q - q.mean(0))
     core = cv2.fillConvexPoly(np.zeros((h, w), np.uint8), np.round(middle).astype(np.int32), 1) > 0
     if not core.any():
@@ -188,7 +189,7 @@ def _credible(texture: np.ndarray, q: np.ndarray) -> bool:
             return np.where(ok, texture[y.clip(0, h - 1), x.clip(0, w - 1)], 0)
 
         inside = np.median(band(-41, -11), 0) > blank  # median: the edge of the paper is not a grid
-        outside = cv2.blur(band(8, 48).astype(np.float32), (1, 8))[4:-4].min(0) < blank
+        outside = cv2.blur(band(8, 28).astype(np.float32), (1, 8))[4:-4].min(0) < blank
         if inside.mean() < 0.85 or outside.mean() < 0.9:
             return False
     return True
