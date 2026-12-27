@@ -26,50 +26,55 @@ class HomeScreen extends ConsumerWidget {
 
     return Scaffold(
       body: SafeArea(
-        child: ListView(
-          padding: EdgeInsets.fromLTRB(g, Tokens.s2, g, Tokens.s5),
-          children: [
-            Row(children: [
-              const AppMark(size: 36),
-              const SizedBox(width: Tokens.s3),
-              Expanded(child: Text(settings.facility, style: AppType.strong)),
-              const Flexible(child: ServerChip()),
-            ]),
-            const SizedBox(height: Tokens.s3),
-            _NewEcg(onTap: () {
-              ref.read(draftProvider.notifier).reset();
-              context.push(settings.guideSeen ? '/new/camera' : '/new/guide');
-            }),
-            const SizedBox(height: Tokens.s2),
-            NavRow(
-              icon: Icons.photo_library_outlined,
-              label: l.fromGallery,
-              onTap: () {
-                ref.read(draftProvider.notifier).reset();
-                pickPhoto(context, ref, ImageSource.gallery);
-              },
+        child: Column(children: [
+          const TestPagesBanner(),
+          Expanded(
+            child: ListView(
+              padding: EdgeInsets.fromLTRB(g, Tokens.s2, g, Tokens.s5),
+              children: [
+                Row(children: [
+                  const AppMark(size: 36),
+                  const SizedBox(width: Tokens.s3),
+                  Expanded(child: Text(settings.facility, style: AppType.strong)),
+                  const Flexible(child: ServerChip()),
+                ]),
+                const SizedBox(height: Tokens.s3),
+                _NewEcg(onTap: () {
+                  ref.read(draftProvider.notifier).reset();
+                  context.push(settings.guideSeen ? '/new/camera' : '/new/guide');
+                }),
+                const SizedBox(height: Tokens.s2),
+                NavRow(
+                  icon: Icons.photo_library_outlined,
+                  label: l.fromGallery,
+                  onTap: () {
+                    ref.read(draftProvider.notifier).reset();
+                    pickPhoto(context, ref, ImageSource.gallery);
+                  },
+                ),
+                const Divider(),
+                NavRow(
+                  icon: Icons.help_outline,
+                  label: l.howToPhoto,
+                  onTap: () => context.push('/new/guide'),
+                ),
+                if (queued > 0 && !settings.online) ...[
+                  const SizedBox(height: Tokens.s2),
+                  NoticeBox(text: l.pendingSync(queued), icon: Icons.schedule_send_outlined),
+                ],
+                SectionTitle(
+                  l.recentCases,
+                  top: Tokens.s5,
+                  trailing: cases.isEmpty
+                      ? null
+                      : TextButton(onPressed: () => context.go('/history'), child: Text(l.seeAll)),
+                ),
+                if (cases.isEmpty) EmptyState(text: l.noCases),
+                for (final c in cases.take(3)) ...[const Divider(), CaseRow(c: c, showDay: true)],
+              ],
             ),
-            const Divider(),
-            NavRow(
-              icon: Icons.help_outline,
-              label: l.howToPhoto,
-              onTap: () => context.push('/new/guide'),
-            ),
-            if (queued > 0 && !settings.online) ...[
-              const SizedBox(height: Tokens.s2),
-              NoticeBox(text: l.pendingSync(queued), icon: Icons.schedule_send_outlined),
-            ],
-            SectionTitle(
-              l.recentCases,
-              top: Tokens.s5,
-              trailing: cases.isEmpty
-                  ? null
-                  : TextButton(onPressed: () => context.go('/history'), child: Text(l.seeAll)),
-            ),
-            if (cases.isEmpty) EmptyState(text: l.noCases),
-            for (final c in cases.take(3)) ...[const Divider(), CaseRow(c: c, showDay: true)],
-          ],
-        ),
+          ),
+        ]),
       ),
     );
   }

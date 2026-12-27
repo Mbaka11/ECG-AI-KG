@@ -5,6 +5,7 @@ import '../l10n/app_localizations.dart';
 import '../models/ecg_case.dart';
 import '../server/analysis_answer.dart';
 import '../server/analysis_api.dart';
+import '../server/test_access.dart';
 import '../state/app_state.dart';
 import '../theme/tokens.dart';
 import 'common.dart';
@@ -34,17 +35,20 @@ List<String> photoAdvice(AppLocalizations l, AnalysisAnswer a) {
   return {for (final r in reasons) reasonAdvice(l, r)}.toList();
 }
 
-String failureText(AppLocalizations l, FailureKind k) => switch (k) {
-      FailureKind.unreachable => l.failUnreachable,
+/// [testAccess]: the server is not on this computer, so the user cannot start it.
+String failureText(AppLocalizations l, FailureKind k, {bool testAccess = false}) => switch (k) {
+      FailureKind.unreachable => testAccess ? l.failUnreachableTest : l.failUnreachable,
       FailureKind.timeout => l.failTimeout,
       FailureKind.busy => l.failBusy,
       FailureKind.loading => l.failLoading,
-      FailureKind.modelFailed => l.failModel,
+      FailureKind.modelFailed => testAccess ? l.failModelTest : l.failModel,
       FailureKind.broken => l.failBroken,
       FailureKind.badPhoto => l.failPhoto,
       FailureKind.tooLarge => l.failTooLarge,
       FailureKind.badCorners => l.failCorners,
       FailureKind.server => l.failServer,
+      FailureKind.login => l.failLogin,
+      FailureKind.tooOften => l.failTooOften,
     };
 
 /// False when sending the same thing again cannot work: another photo or other corners are needed.
@@ -91,18 +95,43 @@ class DemoBanner extends StatelessWidget {
       );
 }
 
+/// Test build only: printed test pages, no patient. On every screen from which a photo can be taken or chosen.
+class TestPagesBanner extends ConsumerWidget {
+  const TestPagesBanner({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (ref.watch(testAccessProvider) == null) return const SizedBox.shrink();
+    return Container(
+      width: double.infinity,
+      color: Tokens.cautionSoft,
+      padding: EdgeInsets.symmetric(horizontal: Tokens.gutter(context), vertical: Tokens.s2),
+      child: Row(children: [
+        const ExcludeSemantics(child: Icon(Icons.warning_amber_rounded, size: 24, color: Tokens.caution)),
+        const SizedBox(width: Tokens.s2),
+        Expanded(
+          child: Text(AppLocalizations.of(context).testPagesOnly, style: AppType.strong.copyWith(color: Tokens.caution)),
+        ),
+      ]),
+    );
+  }
+}
+
 /// No answer: what happened, and that nothing was lost. Never an urgency colour.
-class FailureNotice extends StatelessWidget {
+class FailureNotice extends ConsumerWidget {
   const FailureNotice(this.kind, {super.key});
   final FailureKind kind;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l = AppLocalizations.of(context);
     return Semantics(
       liveRegion: true,
       child: NoticeBox.caution(
-        text: '${failureText(l, kind)}\n${l.failKept}',
+        text: [
+          failureText(l, kind, testAccess: ref.watch(testAccessProvider) != null),
+          if (kind != FailureKind.login) l.failKept, // to log in, the page is loaded again and the photo is lost
+        ].join('\n'),
         icon: Icons.cloud_off_outlined,
         strong: true,
       ),
@@ -187,6 +216,7 @@ class ServerChip extends ConsumerWidget {
       ServerState.loading => (Icons.hourglass_empty, l.serverLoading),
       ServerState.failed => (Icons.error_outline, l.serverFailed),
       ServerState.unreachable => (Icons.cloud_off_outlined, l.serverDown),
+      ServerState.login => (Icons.lock_outline, l.serverLogin),
     };
     return TextButton.icon(
       style: TextButton.styleFrom(

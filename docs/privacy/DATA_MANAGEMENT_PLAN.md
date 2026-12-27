@@ -48,6 +48,23 @@ no real personal data goes to any server and any pilot runs in on-device mode. A
 service counts as a cross-border transfer under the old law (research 07); the Digital Code
 analogue was not read.
 
+### Phone tests before the pilot (ADR 0010, proposed)
+
+The [test-access mode](../contracts/analysis-v1.md#5-test-access-mode) of the server lets a phone send a photo to the
+maintainer's PC through an HTTPS tunnel. It is the only exception to "no server", and only for **printed test pages made
+from public or synthetic data**.
+
+- **No patient ECG**, not even an anonymous one, until ethics approval and the data rules are settled.
+- **Nothing is kept on the PC:** photos stay in memory or in a temporary folder deleted after the request. The logs hold no
+  photo, file name, network address, e-mail address, code or cookie. The browser of the tester keeps its last 50 results
+  (no photo) until its data are cleared.
+- **Third parties:** Tailscale relays see encrypted packets only. Cloudflare can technically see the photos, and handles
+  the e-mail addresses of the invited testers for its own login. This is acceptable for test pages and **not** for patient ECGs.
+- **Who:** invited people only, with a shared access code kept outside git. The maintainer opens the tunnel by hand and closes it
+  after each session.
+- **If a patient ECG is sent by mistake:** close the tunnel, stop the server, ask the tester to delete the case, and
+  follow the incident steps of this plan.
+
 ## 4. Retention
 
 | Data | Retention | Basis |

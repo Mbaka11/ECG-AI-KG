@@ -41,6 +41,25 @@ Demo links on the web build:
   `C-10371` (grey) open a screen directly. The steps after the camera need a photo or a demo sheet
   and go back to the camera without one.
 
+### Build for a phone test
+
+`--dart-define=ECG_TEST_ACCESS=...` makes a separate build for the server's
+[test-access mode](../backend/README.md#test-access-mode). Without it, nothing changes.
+
+| Value | For | Address |
+|---|---|---|
+| `same-origin` | web | the page's own address: `https`, or `http` on `127.0.0.1` / `localhost` to try it first |
+| `https://one.exact.host` | native app | that address. **Not usable yet:** the app has no screen for the login code |
+
+```sh
+flutter build web --release --no-web-resources-cdn --dart-define=ECG_TEST_ACCESS=same-origin
+```
+
+The address cannot be typed, changed or restored from an earlier build, and any other value stops the app at the start. Every
+screen that leads to the camera or the gallery says "printed test pages only, no real patient ECG", in the three languages.
+The browser tab says it too, and the server uses that title to refuse any other build. If the login ends, the app asks to
+reload the page.
+
 ## Flow
 
 Welcome (language, research disclaimer D1) → Home → **New ECG**. The photo guide opens by itself
@@ -144,6 +163,7 @@ lib/
   state/app_state.dart  Riverpod notifiers: settings, draft case, case list
   state/analysis_state.dart  sends the photo; running, answer or failure
   server/               analysis_api.dart (interface, HTTP client, address),
+                        test_access.dart (build for a phone test),
                         analysis_answer.dart (the checked answer)
   models/ecg_case.dart  EcgCase, Urgency, Finding, ActionStep, notices
   data/demo_cases.dart  the 4 demo scenarios (clinical text lives here, as data)

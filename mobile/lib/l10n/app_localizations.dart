@@ -1090,6 +1090,60 @@ abstract class AppLocalizations {
   /// **'Part of the analysis failed on the server. The photo may be fine.'**
   String get failStep;
 
+  /// No description provided for @testPagesOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Test version: printed test pages only. No real patient ECG.'**
+  String get testPagesOnly;
+
+  /// No description provided for @welcomeBodyTest.
+  ///
+  /// In en, this message translates to:
+  /// **'Take a photo of a printed test page. The app shows how urgent the ECG may be and what to do next. The photo goes over the internet to the test server of the project, which reads it and does not keep it.'**
+  String get welcomeBodyTest;
+
+  /// No description provided for @dataTextTest.
+  ///
+  /// In en, this message translates to:
+  /// **'On this phone: the result, lead II, age group, sex and symptoms for the last 50 cases. The photo is not kept. No names or ID numbers. For the analysis the photo goes over the internet to the test server of the project, which does not keep it. The internet service in between may technically be able to see it: use printed test pages only. Age, sex and symptoms are not sent.'**
+  String get dataTextTest;
+
+  /// No description provided for @serverFixed.
+  ///
+  /// In en, this message translates to:
+  /// **'Test server of the project. This version uses no other address.'**
+  String get serverFixed;
+
+  /// No description provided for @serverLogin.
+  ///
+  /// In en, this message translates to:
+  /// **'Log in again'**
+  String get serverLogin;
+
+  /// No description provided for @failLogin.
+  ///
+  /// In en, this message translates to:
+  /// **'The login has ended. Reload the page and log in, then take the photo again.'**
+  String get failLogin;
+
+  /// No description provided for @failTooOften.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many photos in a short time. Wait a minute.'**
+  String get failTooOften;
+
+  /// No description provided for @failUnreachableTest.
+  ///
+  /// In en, this message translates to:
+  /// **'The test server does not answer. It works only during the agreed session. Try again, or reload the page.'**
+  String get failUnreachableTest;
+
+  /// No description provided for @failModelTest.
+  ///
+  /// In en, this message translates to:
+  /// **'The server could not load its model. Tell the person who runs the test.'**
+  String get failModelTest;
+
   /// No description provided for @whyNoPage.
   ///
   /// In en, this message translates to:

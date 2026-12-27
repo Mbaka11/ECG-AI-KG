@@ -19,6 +19,7 @@ from starlette.formparsers import MultiPartParser
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from . import API_VERSION, __version__, schemas, settings
+from .access import MAX_REQUESTS, Access, Gate, web_files
 from .digitiser import NetworkProcess, NotReady
 from .page import flatten
 from .photo_io import PhotoError, decode_photo, parse_corners
@@ -71,11 +72,11 @@ class BodyLimit:
         await self.app(scope, replay, send)
 
 
-def create_app(network=None, quality=None) -> FastAPI:
-    """`network` and `quality` can be replaced in tests."""
+def create_app(network=None, quality=None, access: Access | None = None) -> FastAPI:
+    """`network` and `quality` can be replaced in tests. `access` turns on the test-access mode (access.py)."""
     network = network or NetworkProcess()
     pipeline = Pipeline(network, quality)
-    slots = threading.BoundedSemaphore(settings.MAX_REQUESTS)
+    slots = threading.BoundedSemaphore(min(settings.MAX_REQUESTS, MAX_REQUESTS) if access else settings.MAX_REQUESTS)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI):
@@ -86,13 +87,19 @@ def create_app(network=None, quality=None) -> FastAPI:
 
     app = FastAPI(title="ECG-AI KG local analysis server", version=__version__, lifespan=lifespan,
                   docs_url=None, redoc_url=None,  # both pages load scripts from the internet
+                  openapi_url=None if access else "/openapi.json",
+                  # FastAPI could report addresses and paths of visitors to a collector named in the environment.
+                  telemetry=dict.fromkeys(("tracing", "metrics", "logs", "auto_configure"), False) if access else None,
                   description="Proof of concept. Decision support only, not a diagnosis.")
     app.add_middleware(BodyLimit, limit=settings.MAX_BODY_BYTES)
-    # Host check: stops a web page from reaching us through a DNS name that points to 127.0.0.1.
-    # 10.0.2.2 is how the Android emulator calls this computer.
-    app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost", "10.0.2.2"])
-    app.add_middleware(CORSMiddleware, allow_origin_regex=r"https?://(localhost|127\.0\.0\.1)(:\d+)?",
-                       allow_methods=["GET", "POST"], allow_headers=["*"])
+    if access:
+        app.add_middleware(Gate, access=access)  # host, login, limits; one origin, so no CORS
+    else:
+        # Host check: stops a web page from reaching us through a DNS name that points to 127.0.0.1.
+        # 10.0.2.2 is how the Android emulator calls this computer.
+        app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost", "10.0.2.2"])
+        app.add_middleware(CORSMiddleware, allow_origin_regex=r"https?://(localhost|127\.0\.0\.1)(:\d+)?",
+                           allow_methods=["GET", "POST"], allow_headers=["*"])
 
     @app.exception_handler(PhotoError)
     async def photo_error(_: Request, e: PhotoError):
@@ -144,6 +151,10 @@ def create_app(network=None, quality=None) -> FastAPI:
                                "detail": "" if real else network.classifier_detail},
             },
         }
+
+    if access:  # the web app instead of the developer page; last, because it takes every other address
+        app.mount("/", web_files(access.web))
+        return app
 
     # Developer page, not part of the contract.
     @app.get("/", response_class=HTMLResponse, include_in_schema=False)

@@ -542,6 +542,40 @@ class AppLocalizationsEn extends AppLocalizations {
       'Part of the analysis failed on the server. The photo may be fine.';
 
   @override
+  String get testPagesOnly =>
+      'Test version: printed test pages only. No real patient ECG.';
+
+  @override
+  String get welcomeBodyTest =>
+      'Take a photo of a printed test page. The app shows how urgent the ECG may be and what to do next. The photo goes over the internet to the test server of the project, which reads it and does not keep it.';
+
+  @override
+  String get dataTextTest =>
+      'On this phone: the result, lead II, age group, sex and symptoms for the last 50 cases. The photo is not kept. No names or ID numbers. For the analysis the photo goes over the internet to the test server of the project, which does not keep it. The internet service in between may technically be able to see it: use printed test pages only. Age, sex and symptoms are not sent.';
+
+  @override
+  String get serverFixed =>
+      'Test server of the project. This version uses no other address.';
+
+  @override
+  String get serverLogin => 'Log in again';
+
+  @override
+  String get failLogin =>
+      'The login has ended. Reload the page and log in, then take the photo again.';
+
+  @override
+  String get failTooOften => 'Too many photos in a short time. Wait a minute.';
+
+  @override
+  String get failUnreachableTest =>
+      'The test server does not answer. It works only during the agreed session. Try again, or reload the page.';
+
+  @override
+  String get failModelTest =>
+      'The server could not load its model. Tell the person who runs the test.';
+
+  @override
   String get whyNoPage =>
       'No ECG sheet was found. Put the whole sheet in the frame, on a dark background.';
 

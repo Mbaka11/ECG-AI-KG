@@ -2,7 +2,7 @@
 
 A photo of a paper ECG goes in, one JSON answer comes out, as written in
 [docs/contracts/analysis-v1.md](../docs/contracts/analysis-v1.md). **Proof of concept, not a medical device.**
-It listens on `127.0.0.1` only and keeps nothing.
+It listens on `127.0.0.1` only and keeps nothing. A phone can reach it only in the [test-access mode](#test-access-mode).
 
 ## Start
 
@@ -40,6 +40,45 @@ variable, and it shows in `/v1/health` (`"source": "replay"`), in every answer (
 From the app: Flutter web on `localhost` is allowed (CORS); the Android emulator uses `http://10.0.2.2:8000`; a
 phone on USB uses `adb reverse tcp:8000 tcp:8000`.
 
+## Test-access mode
+
+For a test with a phone: the server also gives the web app, behind a login, so that **one HTTPS address** is enough.
+Rules: [contract, section 5](../docs/contracts/analysis-v1.md#5-test-access-mode). Decision still open:
+[ADR 0010](../docs/adr/0010-phone-distribution.md). **Printed test pages only, never a patient's ECG.**
+
+**On this computer** (nothing is open to the network):
+
+```bash
+cd mobile && flutter build web --release --no-web-resources-cdn --dart-define=ECG_TEST_ACCESS=same-origin && cd ..
+uv run --project backend python -m ecg_server.access          # once: writes a random code to secrets/access-code.txt
+uv run --project backend ecg-server --public-host pc.example.ts.net
+```
+
+Try it at <http://127.0.0.1:8000/> with the code from the file. Another port: `ECG_SERVER_PORT`. No GPU: add `--replay FOLDER`.
+The code can also come from `ECG_ACCESS_CODE` or `--access-code-file FILE`. The server does not start without a strong code,
+or with a web build that was not made for this mode.
+
+**Only the maintainer, by hand** (accounts, terms and network access; never an agent or a script):
+
+1. Accept ADR 0010. Give the PC a neutral name: the certificate makes it public.
+2. Install Tailscale on the PC and the phone, and turn on HTTPS certificates.
+3. Start the server with the exact `ts.net` name of the PC, then `tailscale serve 8000`. It must say "Available within your
+   tailnet". Never use Funnel, a router port or another bind address.
+4. Open `https://<name>/` on the phone and type the code. For a person far away, use a Cloudflare quick tunnel **with
+   `--allowed-mail`** and start the server again with the name it prints. Send the code by another way than the link.
+5. After the session: stop the tunnel, then the server. To change the code, delete the file and make a new one.
+
+**How the login works.** A plain HTML form sends the code; the server compares digests in constant time and answers with
+a random session cookie that scripts cannot read. The page and the API have the same origin, so Safari sends the cookie by itself.
+HTTP Basic was not used: the browser keeps the password, there is no session end, and Safari can ask again
+inside an installed page. There are no user names: everybody shares one code, so change it after each group of testers.
+Sessions are in memory: stopping the server ends them all.
+
+**Known limits.** Ten wrong codes from a stranger stop new logins for up to 5 minutes (open sessions go on): the tunnel's own
+list of people is the first gate. A session ends after 8 hours: reload the page. The page icon file (`manifest.json`) is
+also behind the login, and browsers ask for it without the cookie. Cloudflare cuts a request after about 2 minutes, so do not run
+another job on the GPU.
+
 ## How it works
 
 ```
@@ -57,6 +96,7 @@ photo -> decode + EXIF -> photo check -> grid corners -> flatten -> network -> w
 | `orientation.py` | Upside-down pages, without the QR code |
 | `digitiser.py`, `worker.py`, `frames.py` | The network, in its own process |
 | `replay.py` | Test mode: saved outputs instead of the network |
+| `access.py` | Test-access mode: host, login, limits, headers |
 
 **Two processes.** The network needs torch and nnU-Net, which already have their own environment. The server starts
 `worker.py` with that Python and talks to it over a pipe; its own environment stays small. The network is loaded once,

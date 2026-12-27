@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../l10n/app_localizations.dart';
 import '../server/analysis_api.dart';
+import '../server/test_access.dart';
 import '../state/app_state.dart';
 import '../theme/tokens.dart';
 import '../widgets/analysis_widgets.dart';
@@ -47,7 +48,7 @@ class SettingsScreen extends ConsumerWidget {
             SectionTitle(l.language, top: Tokens.s5),
             const LanguagePicker(),
             SectionTitle(l.serverTitle),
-            const _ServerSettings(),
+            ref.watch(testAccessProvider) == null ? const _ServerSettings() : const _FixedServer(),
             SectionTitle(l.account),
             Text(s.userName, style: AppType.strong),
             Text(s.facility, style: AppType.body.copyWith(color: Tokens.inkMuted)),
@@ -125,12 +126,28 @@ class _ServerSettingsState extends ConsumerState<_ServerSettings> {
   }
 }
 
+/// Test build: the address is shown and cannot be changed.
+class _FixedServer extends ConsumerWidget {
+  const _FixedServer();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = AppLocalizations.of(context);
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text('${ref.watch(serverAddressProvider)}', style: AppType.strong),
+      Text(l.serverFixed, style: AppType.body.copyWith(color: Tokens.inkMuted)),
+      const SizedBox(height: Tokens.s2),
+      const ServerChip(),
+    ]);
+  }
+}
+
 /// About + data (D1, D9, D11).
-class AboutScreen extends StatelessWidget {
+class AboutScreen extends ConsumerWidget {
   const AboutScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l = AppLocalizations.of(context);
     final g = Tokens.gutter(context);
     return Scaffold(
@@ -146,7 +163,7 @@ class AboutScreen extends StatelessWidget {
               const SizedBox(height: Tokens.s4),
               NoticeBox.caution(text: l.disclaimerFirstLaunch, icon: Icons.science_outlined, strong: true),
               SectionTitle(l.whatWeStore),
-              Text(l.dataText, style: AppType.body),
+              Text(ref.watch(testAccessProvider) == null ? l.dataText : l.dataTextTest, style: AppType.body),
               SectionTitle(l.limitations),
               Text(l.limitationsText, style: AppType.body),
             ],

@@ -3,8 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../l10n/app_localizations.dart';
+import '../server/test_access.dart';
 import '../state/app_state.dart';
 import '../theme/tokens.dart';
+import '../widgets/analysis_widgets.dart';
 import '../widgets/common.dart';
 import '../widgets/ecg_trace.dart';
 import 'settings_screen.dart' show LanguagePicker;
@@ -39,6 +41,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
       body: SafeArea(
         child: SingleChildScrollView(
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            const TestPagesBanner(),
             const SizedBox(height: Tokens.s4),
             Padding(
               padding: side,
@@ -68,7 +71,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 Semantics(header: true, child: Text(l.welcomeTitle, style: AppType.title)),
                 const SizedBox(height: Tokens.s2),
-                Text(l.welcomeBody, style: AppType.body),
+                Text(ref.watch(testAccessProvider) == null ? l.welcomeBody : l.welcomeBodyTest, style: AppType.body),
                 const SizedBox(height: Tokens.s5),
                 Container(
                   padding: const EdgeInsets.all(Tokens.s4),
