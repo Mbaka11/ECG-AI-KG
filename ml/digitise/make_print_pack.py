@@ -1,8 +1,8 @@
 """Build a printable test pack: PTB-XL records as ECG-Image-Kit pages with a QR code per page.
 
 Each page gets, in the empty top margin:
-- a QR code `ECGAIKG:ptbxl:<record>` (lets score_photos.py match a photo to its true signal),
-- a line "Test page NN - PTB-XL <record> (CC BY 4.0) - synthetic test, not a patient".
+- a QR code `ECGAIKG:<source>:<record>` (lets score_photos.py match a photo to its true signal),
+- a line "Test page NN - <data set> <record> (<licence>) - synthetic test, not a patient".
 The diagnosis is deliberately not printed.
 
 Outputs in OUT_DIR: page_NN_<record>.png, print_pack_A4.pdf (pages fitted to A4 landscape,
@@ -10,7 +10,8 @@ about 97 % of true size), truth/<record>.hea/.dat (copies of the ground truth) a
 
 Run with the image-kit venv's python (needs qrcode; see README.md):
     python make_print_pack.py SELECTION_CSV PTBXL_DIR OUT_DIR
-SELECTION_CSV columns: cls,file,age,sex[,variant]  (file = PTB-XL path without extension).
+SELECTION_CSV columns: cls,file,age,sex[,variant[,source]]  (file = path without extension, in PTBXL_DIR or absolute;
+source: ptbxl or chongqing).
 variant: "" (3x4 + rhythm strip), "bw" (black and white), "cols2" (6x2 + rhythm strip) or "norhythm".
 A variant page uses the record id "<record>_<variant>" in its QR code and file name; its true signal
 is the base record's.
@@ -30,12 +31,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from imagekit_page import render_pages  # noqa: E402
 
 A4_W, A4_H = 2339, 1654  # A4 landscape at 200 dpi
-QR_PREFIX = "ECGAIKG:ptbxl:"
+SOURCES = {"ptbxl": "PTB-XL {} (CC BY 4.0)", "chongqing": "Chongqing ACS {} (CC0 1.0)"}
 
 
-def stamp(page: Path, n: int, record: str) -> Image.Image:
+def stamp(page: Path, n: int, record: str, source: str = "ptbxl") -> Image.Image:
     im = Image.open(page).convert("RGB")
-    qr = qrcode.make(QR_PREFIX + record, box_size=8, border=2).convert("RGB")
+    qr = qrcode.make(f"ECGAIKG:{source}:{record}", box_size=8, border=2).convert("RGB")
     qr = qr.resize((230, 230), Image.NEAREST)
     im.paste(qr, (im.width - qr.width - 60, 60))
     d = ImageDraw.Draw(im)
@@ -44,7 +45,7 @@ def stamp(page: Path, n: int, record: str) -> Image.Image:
     except OSError:
         font = ImageFont.load_default()
     d.rectangle((50, 60, 1350, 120), fill="white")
-    d.text((60, 70), f"Test page {n:02d} - PTB-XL {record} (CC BY 4.0) - synthetic test, not a patient",
+    d.text((60, 70), f"Test page {n:02d} - {SOURCES[source].format(record)} - synthetic test, not a patient",
            fill="black", font=font)
     return im
 
@@ -68,7 +69,7 @@ def main(argv: list[str]) -> int:
         record = f"{base}_{variant}" if variant else base
         for ext in (".hea", ".dat"):
             shutil.copy(ptbxl / (r["file"] + ext), out / "truth" / (base + ext))
-        im = stamp(page, n, record)
+        im = stamp(page, n, record, r.get("source") or "ptbxl")
         im.save(out / f"page_{n:02d}_{record}.png")
         s = min(A4_W / im.width, A4_H / im.height)
         fitted = im.resize((round(im.width * s), round(im.height * s)), Image.LANCZOS)
