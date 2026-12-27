@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../models/ecg_case.dart';
@@ -49,6 +50,9 @@ class Tokens {
   /// Content never gets wider than this (tablets, web).
   static const maxContent = 640.0;
 
+  /// A single button never gets wider than this on a wide window.
+  static const maxButton = 360.0;
+
   static const radiusSmall = 6.0; // tags, urgency marks
   static const radius = 10.0; // buttons, notices, panels
 
@@ -69,6 +73,15 @@ class Tokens {
     final w = MediaQuery.sizeOf(context).width;
     return w > maxContent + 2 * s4 ? (w - maxContent) / 2 : s4;
   }
+
+  /// Mouse, keyboard and files instead of a camera. An iPad does not count: Flutter reports it as iOS.
+  static bool isComputer(BuildContext context) =>
+      const {TargetPlatform.windows, TargetPlatform.macOS, TargetPlatform.linux}.contains(defaultTargetPlatform) &&
+      MediaQuery.sizeOf(context).width >= 600;
+
+  /// A tablet or a computer window wider than the content column. Never a phone, not even held sideways.
+  static bool isWide(BuildContext context) =>
+      gutter(context) > s4 && (isComputer(context) || MediaQuery.sizeOf(context).shortestSide >= 600);
 
   static UrgencyStyle urgency(Urgency u) => switch (u) {
         Urgency.red => const UrgencyStyle(

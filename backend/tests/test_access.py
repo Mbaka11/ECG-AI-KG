@@ -206,6 +206,12 @@ def test_headers(make):
     assert "strict-transport-security" not in make(base="http://127.0.0.1").get("/").headers
 
 
+def test_login_page_keeps_its_origin_behind_a_protected_quick_tunnel(make):
+    """cloudflared replaces our Referrer-Policy header with no-referrer: the page must say it too, before the form."""
+    page = make().get("/", headers=HTML).text
+    assert 0 < page.index('<meta name="referrer" content="same-origin">') < page.index("</head>") < page.index("<form")
+
+
 def test_nothing_personal_in_the_log(make, photo, caplog):
     caplog.set_level(logging.DEBUG)
     c = make(FakeNetwork(ValueError("content of the photo")))

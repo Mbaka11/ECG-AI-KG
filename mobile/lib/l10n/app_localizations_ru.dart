@@ -108,6 +108,16 @@ class AppLocalizationsRu extends AppLocalizations {
       'Дневной свет, без вспышки. Фото цветное: без чёрно-белого фильтра.';
 
   @override
+  String get newEcgSubFile => 'Выберите фото бумажной ЭКГ';
+
+  @override
+  String get chooseFile => 'Выбрать файл с фото';
+
+  @override
+  String get chooseFileHint =>
+      'Сделайте фото телефоном, скопируйте его на этот компьютер и выберите файл (JPEG или PNG).';
+
+  @override
   String get openCamera => 'Открыть камеру';
 
   @override

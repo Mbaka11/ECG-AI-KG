@@ -55,6 +55,12 @@ S = {
  "tipLightSub": ("Daylight, no flash. Keep the colour: no black-and-white filter.",
                  "Дневной свет, без вспышки. Фото цветное: без чёрно-белого фильтра.",
                  "Күндүзгү жарык, вспышкасыз. Сүрөт түстүү болсун: ак-кара фильтрсиз."),
+ # On a computer: files instead of a camera.
+ "newEcgSubFile": ("Choose a photo of the paper ECG", "Выберите фото бумажной ЭКГ", "Кагаз ЭКГнын сүрөтүн тандаңыз"),
+ "chooseFile": ("Choose a photo file", "Выбрать файл с фото", "Сүрөт файлын тандоо"),
+ "chooseFileHint": ("Take the photo with a phone, copy it to this computer, then choose the file (JPEG or PNG).",
+                    "Сделайте фото телефоном, скопируйте его на этот компьютер и выберите файл (JPEG или PNG).",
+                    "Телефон менен сүрөткө тартып, аны ушул компьютерге көчүрүп, файлды тандаңыз (JPEG же PNG)."),
  "openCamera": ("Open camera", "Открыть камеру", "Камераны ачуу"),
  "cameraHint": ("All four corners inside the frame", "Все четыре угла внутри рамки", "Төрт бурчу тең алкактын ичинде болсун"),
  "takePhoto": ("Take photo", "Сделать фото", "Сүрөткө тартуу"),

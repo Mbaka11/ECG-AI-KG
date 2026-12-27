@@ -176,8 +176,11 @@ _TEXT = {
     "wrong": "Неверный код. · Код туура эмес. · Wrong code.",
     "wait": "Слишком много попыток. Подождите 5 минут. · Аракеттер өтө көп. 5 мүнөт күтүңүз. · Too many attempts. Wait 5 minutes.",
 }
+# The `referrer` line repeats our header: a protected Cloudflare quick tunnel replaces the header with `no-referrer`, and
+# the browser then sends the form with `Origin: null`, which we refuse. The line in the page wins over the header.
 _PAGE = """<!doctype html>
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="same-origin">
 <title>ECG-AI KG - login</title>
 <style>
 body{font:17px/1.45 system-ui,sans-serif;max-width:26rem;margin:0 auto;padding:24px 20px;color:#1b1f24;background:#fff}

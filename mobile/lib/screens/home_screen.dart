@@ -23,6 +23,7 @@ class HomeScreen extends ConsumerWidget {
     final cases = ref.watch(casesProvider);
     final queued = cases.where((c) => c.sync == SyncState.pending).length;
     final g = Tokens.gutter(context);
+    final files = Tokens.isComputer(context);
 
     return Scaffold(
       body: SafeArea(
@@ -45,8 +46,8 @@ class HomeScreen extends ConsumerWidget {
                 }),
                 const SizedBox(height: Tokens.s2),
                 NavRow(
-                  icon: Icons.photo_library_outlined,
-                  label: l.fromGallery,
+                  icon: files ? Icons.upload_file : Icons.photo_library_outlined,
+                  label: files ? l.chooseFile : l.fromGallery,
                   onTap: () {
                     ref.read(draftProvider.notifier).reset();
                     pickPhoto(context, ref, ImageSource.gallery);
@@ -88,6 +89,7 @@ class _NewEcg extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
+    final files = Tokens.isComputer(context);
     return Semantics(
       button: true,
       child: Material(
@@ -112,12 +114,12 @@ class _NewEcg extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.all(Tokens.s4),
               child: Row(children: [
-                const Icon(Icons.photo_camera, color: Colors.white, size: 40),
+                Icon(files ? Icons.upload_file : Icons.photo_camera, color: Colors.white, size: 40),
                 const SizedBox(width: Tokens.s4),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text(l.newEcg, style: AppType.title.copyWith(fontSize: 32, color: Colors.white)),
-                    Text(l.newEcgSub, style: AppType.body.copyWith(color: Tokens.nightMuted)),
+                    Text(files ? l.newEcgSubFile : l.newEcgSub, style: AppType.body.copyWith(color: Tokens.nightMuted)),
                   ]),
                 ),
               ]),

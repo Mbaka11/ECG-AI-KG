@@ -386,7 +386,12 @@ class FlowHeader extends StatelessWidget {
     return SafeArea(
       bottom: false,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(Tokens.s1, Tokens.s2, Tokens.s4, Tokens.s2),
+        // On a wide window the header lines up with the content column; the arrow hangs to its left.
+        padding: Tokens.isWide(context)
+            ? EdgeInsets.fromLTRB(
+                (Tokens.gutter(context) - Tokens.touchMin - Tokens.s1).clamp(Tokens.s1, double.infinity),
+                Tokens.s2, Tokens.gutter(context), Tokens.s2)
+            : const EdgeInsets.fromLTRB(Tokens.s1, Tokens.s2, Tokens.s4, Tokens.s2),
         child: Column(children: [
           Row(children: [
             IconButton(
@@ -446,10 +451,25 @@ class BottomActions extends StatelessWidget {
       color: dark ? Tokens.night : Tokens.page,
       child: SafeArea(
         top: false,
-        child: Padding(padding: EdgeInsets.fromLTRB(g, Tokens.s2, g, Tokens.s4), child: child),
+        child: Padding(padding: EdgeInsets.fromLTRB(g, Tokens.s2, g, Tokens.s4),
+            child: child is ButtonStyleButton ? SingleAction(child) : child),
       ),
     );
   }
+}
+
+/// One button alone: as wide as the column on a phone, a normal button on a wide window.
+class SingleAction extends StatelessWidget {
+  const SingleAction(this.child, {super.key});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Tokens.isWide(context)
+      ? Center(
+          heightFactor: 1,
+          child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: Tokens.maxButton), child: child),
+        )
+      : child;
 }
 
 /// Two buttons side by side; stacked (primary on top) when the screen is narrow or the

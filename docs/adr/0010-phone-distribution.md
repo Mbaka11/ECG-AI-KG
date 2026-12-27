@@ -35,6 +35,10 @@ target ([ADR 0006](0006-inference-location.md)) but comes later. Facts and sourc
 - The contract, both READMEs, the data management plan and hazard H-11 need updates.
 - Android stays the pilot platform ([ADR 0002](0002-android-first.md)); this ADR only orders the first tests.
 
+## Notes
+- 2026-12-26: the maintainer chose the Cloudflare quick tunnel first, before Tailscale: one responsible person opens the app as a website, on
+  a phone or a computer. Started with `scripts/start-web-demo.ps1`, always limited to named e-mail addresses.
+
 ## Open (maintainer)
 Accept the change to the contract; create the Tailscale account; buy a domain or not; join the Apple programme (99 USD/year) or not; choose the
 permanent app identifier.

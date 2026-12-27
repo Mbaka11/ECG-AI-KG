@@ -53,8 +53,9 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
             ),
             const SizedBox(height: Tokens.s5),
             ExcludeSemantics(
-              child: SizedBox(
+              child: Container(
                 height: 104,
+                margin: Tokens.isWide(context) ? side : null,
                 child: SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
                   physics: const NeverScrollableScrollPhysics(),

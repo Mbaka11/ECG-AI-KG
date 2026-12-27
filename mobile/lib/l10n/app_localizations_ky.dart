@@ -109,6 +109,16 @@ class AppLocalizationsKy extends AppLocalizations {
       'Күндүзгү жарык, вспышкасыз. Сүрөт түстүү болсун: ак-кара фильтрсиз.';
 
   @override
+  String get newEcgSubFile => 'Кагаз ЭКГнын сүрөтүн тандаңыз';
+
+  @override
+  String get chooseFile => 'Сүрөт файлын тандоо';
+
+  @override
+  String get chooseFileHint =>
+      'Телефон менен сүрөткө тартып, аны ушул компьютерге көчүрүп, файлды тандаңыз (JPEG же PNG).';
+
+  @override
   String get openCamera => 'Камераны ачуу';
 
   @override
