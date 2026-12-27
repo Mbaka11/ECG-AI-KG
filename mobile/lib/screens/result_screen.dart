@@ -270,7 +270,7 @@ class _Hero extends StatelessWidget {
                 ),
               ]),
             ),
-            if (c.isDemo) const Padding(padding: EdgeInsets.only(bottom: Tokens.s2), child: DemoBanner()),
+            if (c.isDemo) const Padding(padding: EdgeInsets.only(bottom: Tokens.s2), child: DemoBanner(inColumn: true)),
             if (grey)
               CustomPaint(
                 foregroundPainter: DashedBorderPainter(color: s.border!, radius: Tokens.radius, width: 3),
@@ -435,7 +435,7 @@ class _Actions extends ConsumerWidget {
           Expanded(child: Text(sent ? l.syncSynced : l.syncPending, style: AppType.strong)),
         ]),
         const SizedBox(height: Tokens.s2),
-        FilledButton(onPressed: done, child: Text(l.done)),
+        SingleAction(FilledButton(onPressed: done, child: Text(l.done))),
       ]);
     }
 
@@ -466,7 +466,7 @@ class _Actions extends ConsumerWidget {
                       icon: const Icon(Icons.photo_camera_outlined), label: Text(l.retake), onPressed: retake),
               primary: FilledButton.icon(icon: send.icon, label: send.label, onPressed: send.onPressed),
             )
-          : FilledButton.icon(icon: send.icon, label: send.label, onPressed: send.onPressed),
+          : SingleAction(FilledButton.icon(icon: send.icon, label: send.label, onPressed: send.onPressed)),
       Urgency.green => ActionPair(secondary: outlined, primary: FilledButton(onPressed: done, child: Text(l.done))),
       Urgency.grey => ActionPair(
           secondary: outlined,
@@ -493,15 +493,15 @@ class _Actions extends ConsumerWidget {
             Text(c.isDemo ? l.forwardConsent : l.sendNotBuilt, style: AppType.body),
             const SizedBox(height: Tokens.s5),
             if (!c.isDemo)
-              FilledButton.icon(
+              SingleAction(FilledButton.icon(
                 icon: const Icon(Icons.picture_as_pdf_outlined),
                 onPressed: () {
                   Navigator.pop(ctx);
                   _exportPdf(context, c, l, langOf(ref));
                 },
                 label: Text(l.savePdf),
-              )
-            else FilledButton.icon(
+              ))
+            else SingleAction(FilledButton.icon(
               icon: const Icon(Icons.send_outlined),
               onPressed: () {
                 final online = ref.read(settingsProvider).online;
@@ -510,9 +510,9 @@ class _Actions extends ConsumerWidget {
                 _snack(context, online ? l.forwardSent : l.forwardQueued);
               },
               label: Text(l.send),
-            ),
+            )),
             const SizedBox(height: Tokens.s2),
-            OutlinedButton(onPressed: () => Navigator.pop(ctx), child: Text(l.cancel)),
+            SingleAction(OutlinedButton(onPressed: () => Navigator.pop(ctx), child: Text(l.cancel))),
           ]),
         ),
       ),

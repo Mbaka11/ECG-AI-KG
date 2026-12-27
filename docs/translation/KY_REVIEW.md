@@ -242,6 +242,14 @@ too. Most important: `testPagesOnly` and the login page must clearly forbid a re
 | `failUnreachableTest` | The test server does not answer. It works only during the agreed session. Try again, or reload the page. | Тестовый сервер не отвечает. Он работает только во время согласованной сессии. Повторите или обновите страницу. | Сыноо сервери жооп бербей жатат. Ал макулдашылган убакта гана иштейт. Кайра аракет кылыңыз же баракчаны жаңыртыңыз. |
 | `failModelTest` | The server could not load its model. Tell the person who runs the test. | Сервер не смог загрузить модель. Сообщите тому, кто проводит тест. | Сервер моделди жүктөй алган жок. Сыноону өткөргөн адамга айтыңыз. |
 
+On a computer (tablet and phone keep the camera), in every build:
+
+| Key | English | Russian | Kyrgyz draft |
+|---|---|---|---|
+| `newEcgSubFile` | Choose a photo of the paper ECG | Выберите фото бумажной ЭКГ | Кагаз ЭКГнын сүрөтүн тандаңыз |
+| `chooseFile` | Choose a photo file | Выбрать файл с фото | Сүрөт файлын тандоо |
+| `chooseFileHint` | Take the photo with a phone, copy it to this computer, then choose the file (JPEG or PNG). | Сделайте фото телефоном, скопируйте его на этот компьютер и выберите файл (JPEG или PNG). | Телефон менен сүрөткө тартып, аны ушул компьютерге көчүрүп, файлды тандаңыз (JPEG же PNG). |
+
 Login page (`backend/ecg_server/access.py`):
 
 | English | Russian | Kyrgyz draft |

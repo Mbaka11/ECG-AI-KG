@@ -37,6 +37,8 @@ ThemeData buildTheme() {
   const buttonPadding = EdgeInsets.symmetric(horizontal: Tokens.s4, vertical: Tokens.s3);
   return base.copyWith(
     scaffoldBackgroundColor: Tokens.page,
+    // Keyboard focus has to be seen on white and on ink. Touch never shows it.
+    focusColor: Tokens.control.withValues(alpha: 0.4),
     textTheme: base.textTheme
         .apply(bodyColor: Tokens.ink, displayColor: Tokens.ink)
         .copyWith(
@@ -58,6 +60,10 @@ ThemeData buildTheme() {
         disabledBackgroundColor: Tokens.disabled,
         disabledForegroundColor: Tokens.inkMuted,
         shape: shape,
+      ).copyWith(
+        side: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.focused)
+            ? const BorderSide(color: Tokens.control, width: 4, strokeAlign: BorderSide.strokeAlignOutside)
+            : null),
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
@@ -67,8 +73,11 @@ ThemeData buildTheme() {
         textStyle: AppType.button,
         backgroundColor: Tokens.page,
         foregroundColor: Tokens.ink,
-        side: const BorderSide(color: Tokens.control, width: 1.5),
         shape: shape,
+      ).copyWith(
+        side: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.focused)
+            ? const BorderSide(color: Tokens.ink, width: 3)
+            : const BorderSide(color: Tokens.control, width: 1.5)),
       ),
     ),
     textButtonTheme: TextButtonThemeData(

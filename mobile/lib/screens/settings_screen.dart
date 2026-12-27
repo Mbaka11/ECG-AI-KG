@@ -121,7 +121,7 @@ class _ServerSettingsState extends ConsumerState<_ServerSettings> {
       const SizedBox(height: Tokens.s2),
       const Align(alignment: Alignment.centerLeft, child: ServerChip()),
       const SizedBox(height: Tokens.s1),
-      OutlinedButton(onPressed: _save, child: Text(l.serverCheck)),
+      SingleAction(OutlinedButton(onPressed: _save, child: Text(l.serverCheck))),
     ]);
   }
 }

@@ -14,6 +14,7 @@ import 'screens/welcome_screen.dart';
 import 'server/test_access.dart';
 import 'state/app_state.dart';
 import 'theme/app_theme.dart';
+import 'theme/tokens.dart';
 
 final routerProvider = Provider<GoRouter>((ref) {
   return GoRouter(
@@ -86,17 +87,26 @@ class _Shell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
+    final nav = NavigationBar(
+      selectedIndex: shell.currentIndex,
+      onDestinationSelected: (i) => shell.goBranch(i, initialLocation: i == shell.currentIndex),
+      destinations: [
+        NavigationDestination(icon: const Icon(Icons.home_outlined), selectedIcon: const Icon(Icons.home), label: l.navHome),
+        NavigationDestination(icon: const Icon(Icons.history), label: l.history),
+        NavigationDestination(icon: const Icon(Icons.settings_outlined), selectedIcon: const Icon(Icons.settings), label: l.settings),
+      ],
+    );
+    if (!Tokens.isWide(context)) return Scaffold(body: shell, bottomNavigationBar: nav);
+    // A website has its menu at the top, over the content column.
     return Scaffold(
-      body: shell,
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: shell.currentIndex,
-        onDestinationSelected: (i) => shell.goBranch(i, initialLocation: i == shell.currentIndex),
-        destinations: [
-          NavigationDestination(icon: const Icon(Icons.home_outlined), selectedIcon: const Icon(Icons.home), label: l.navHome),
-          NavigationDestination(icon: const Icon(Icons.history), label: l.history),
-          NavigationDestination(icon: const Icon(Icons.settings_outlined), selectedIcon: const Icon(Icons.settings), label: l.settings),
-        ],
-      ),
+      body: Column(children: [
+        Center(
+          heightFactor: 1,
+          child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: Tokens.maxContent), child: nav),
+        ),
+        const Divider(),
+        Expanded(child: shell),
+      ]),
     );
   }
 }

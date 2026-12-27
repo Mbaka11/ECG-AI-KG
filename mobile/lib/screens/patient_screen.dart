@@ -195,8 +195,9 @@ class _DemoProcessingState extends ConsumerState<_DemoProcessing> {
                   Text(l.onDevice, style: AppType.body.copyWith(color: Tokens.inkMuted)),
                 ]),
               ),
-              ExcludeSemantics(
-                child: LayoutBuilder(
+              Container(
+                margin: Tokens.isWide(context) ? EdgeInsets.symmetric(horizontal: g) : null,
+                child: ExcludeSemantics(child: LayoutBuilder(
                   builder: (context, box) => TweenAnimationBuilder<double>(
                     tween: Tween(begin: 0, end: (_step + 1) / _steps),
                     duration: Tokens.motion(context, _stepTime),
@@ -208,7 +209,7 @@ class _DemoProcessingState extends ConsumerState<_DemoProcessing> {
                       progress: v,
                     ),
                   ),
-                ),
+                )),
               ),
               Padding(
                 padding: EdgeInsets.fromLTRB(g, Tokens.s4, g, Tokens.s4),

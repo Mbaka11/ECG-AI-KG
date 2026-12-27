@@ -60,6 +60,12 @@ screen that leads to the camera or the gallery says "printed test pages only, no
 The browser tab says it too, and the server uses that title to refuse any other build. If the login ends, the app asks to
 reload the page.
 
+### As a website
+
+The same screens on a wide window: a column of 640 dp, the menu at the top, single buttons of 360 dp at most, the whole ECG strip. On a
+computer (Windows, macOS, Linux) the camera step asks for a photo file instead. Corners can also be moved with Tab and the arrow keys.
+The rules are `isWide` and `isComputer` in `lib/theme/tokens.dart`. A phone, also held sideways, keeps its layout.
+
 ## Flow
 
 Welcome (language, research disclaimer D1) → Home → **New ECG**. The photo guide opens by itself

@@ -77,13 +77,16 @@ String noticeText(AppLocalizations l, Notice n) => switch (n) {
 
 /// Strip on every screen of a demo, so that an invented case is never taken for the patient.
 class DemoBanner extends StatelessWidget {
-  const DemoBanner({super.key});
+  const DemoBanner({super.key, this.inColumn = false});
+
+  /// Already inside the content column, so without the side gutters of the window.
+  final bool inColumn;
 
   @override
   Widget build(BuildContext context) => Container(
         width: double.infinity,
         color: Tokens.cautionSoft,
-        padding: EdgeInsets.symmetric(horizontal: Tokens.gutter(context), vertical: Tokens.s1),
+        padding: EdgeInsets.symmetric(horizontal: inColumn ? Tokens.s4 : Tokens.gutter(context), vertical: Tokens.s1),
         child: Row(children: [
           const ExcludeSemantics(child: Icon(Icons.science_outlined, size: 20, color: Tokens.caution)),
           const SizedBox(width: Tokens.s2),

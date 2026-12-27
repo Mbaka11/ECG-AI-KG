@@ -286,6 +286,24 @@ abstract class AppLocalizations {
   /// **'Daylight, no flash. Keep the colour: no black-and-white filter.'**
   String get tipLightSub;
 
+  /// No description provided for @newEcgSubFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a photo of the paper ECG'**
+  String get newEcgSubFile;
+
+  /// No description provided for @chooseFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a photo file'**
+  String get chooseFile;
+
+  /// No description provided for @chooseFileHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Take the photo with a phone, copy it to this computer, then choose the file (JPEG or PNG).'**
+  String get chooseFileHint;
+
   /// No description provided for @openCamera.
   ///
   /// In en, this message translates to:

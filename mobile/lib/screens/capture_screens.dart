@@ -59,6 +59,7 @@ class CaptureGuideScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l = AppLocalizations.of(context);
     final g = Tokens.gutter(context);
+    final files = Tokens.isComputer(context);
     final tips = [
       (l.tipFlat, l.tipFlatSub),
       (l.tipDark, l.tipDarkSub),
@@ -71,7 +72,7 @@ class CaptureGuideScreen extends ConsumerWidget {
         const TestPagesBanner(),
         Expanded(
           child: ListView(padding: EdgeInsets.zero, children: [
-            const _GuidePicture(),
+            Tokens.isWide(context) ? const Center(child: _GuidePicture()) : const _GuidePicture(),
             Padding(
               padding: EdgeInsets.fromLTRB(g, Tokens.s2, g, Tokens.s4),
               child: Column(children: [
@@ -99,12 +100,12 @@ class CaptureGuideScreen extends ConsumerWidget {
       ]),
       bottomNavigationBar: BottomActions(
         child: FilledButton.icon(
-          icon: const Icon(Icons.photo_camera_outlined),
+          icon: Icon(files ? Icons.upload_file : Icons.photo_camera_outlined),
           onPressed: () {
             ref.read(settingsProvider.notifier).markGuideSeen();
             fromCamera && context.canPop() ? context.pop() : context.pushReplacement('/new/camera');
           },
-          label: Text(l.openCamera),
+          label: Text(files ? l.chooseFile : l.openCamera),
         ),
       ),
     );
@@ -192,6 +193,7 @@ class CameraScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l = AppLocalizations.of(context);
     final scenario = ref.watch(draftProvider).scenario;
+    final files = Tokens.isComputer(context);
 
     final view = Center(
       child: AspectRatio(
@@ -246,19 +248,18 @@ class CameraScreen extends ConsumerWidget {
     );
     final gallery = _CameraAction(
         icon: Icons.photo_library_outlined, label: l.gallery, onTap: () => pickPhoto(context, ref, ImageSource.gallery));
-    final demo = _CameraAction(
-        icon: Icons.science_outlined,
-        label: l.useDemo,
-        onTap: () {
-          ref.read(draftProvider.notifier).startDemo();
-          context.push('/new/crop');
-        });
+    void openDemo() {
+      ref.read(draftProvider.notifier).startDemo();
+      context.push('/new/crop');
+    }
+
+    final demo = _CameraAction(icon: Icons.science_outlined, label: l.useDemo, onTap: openDemo);
 
     return Scaffold(
       backgroundColor: Tokens.night,
       body: Column(children: [
         FlowHeader(
-          title: l.takePhoto,
+          title: files ? l.chooseFile : l.takePhoto,
           step: 1,
           dark: true,
           trailing: IconButton(
@@ -273,6 +274,13 @@ class CameraScreen extends ConsumerWidget {
           child: SafeArea(
             top: false,
             child: LayoutBuilder(builder: (context, box) {
+              if (files) {
+                return _FileChoice(
+                  picture: view,
+                  onChoose: () => pickPhoto(context, ref, ImageSource.gallery),
+                  onDemo: openDemo,
+                );
+              }
               // Phone held sideways, as the guide asks: controls move to the right edge.
               if (box.maxWidth > box.maxHeight) {
                 return Row(children: [
@@ -309,6 +317,62 @@ class CameraScreen extends ConsumerWidget {
           ),
         ),
       ]),
+    );
+  }
+}
+
+/// Step 1 on a computer: no shutter, because there is no camera to open. The file is the main
+/// button, the drawn sheet above it shows what a good photo looks like.
+class _FileChoice extends StatelessWidget {
+  const _FileChoice({required this.picture, required this.onChoose, required this.onDemo});
+  final Widget picture;
+  final VoidCallback onChoose, onDemo;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(Tokens.s4),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: Tokens.maxContent),
+          child: Column(children: [
+            ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: (MediaQuery.sizeOf(context).height * 0.42).clamp(160, 400)),
+              child: picture,
+            ),
+            const SizedBox(height: Tokens.s4),
+            Text(l.cameraHint, textAlign: TextAlign.center, style: AppType.lead.copyWith(color: Colors.white)),
+            const SizedBox(height: Tokens.s1),
+            Text(l.chooseFileHint, textAlign: TextAlign.center, style: AppType.body.copyWith(color: Tokens.nightMuted)),
+            const SizedBox(height: Tokens.s4),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: Tokens.maxButton),
+              child: FilledButton.icon(
+                style: FilledButton.styleFrom(backgroundColor: Colors.white, foregroundColor: Tokens.ink),
+                onPressed: onChoose,
+                icon: const Icon(Icons.upload_file),
+                label: Text(l.chooseFile),
+              ),
+            ),
+            const SizedBox(height: Tokens.s4),
+            Wrap(
+              alignment: WrapAlignment.center,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: Tokens.s2,
+              runSpacing: Tokens.s2,
+              children: [
+                const SamplePicker(dark: true),
+                TextButton(
+                  style: TextButton.styleFrom(foregroundColor: Colors.white),
+                  onPressed: onDemo,
+                  child: Text(l.useDemo),
+                ),
+              ],
+            ),
+          ]),
+        ),
+      ),
     );
   }
 }
@@ -451,12 +515,12 @@ class CropScreen extends ConsumerWidget {
                               FailureNotice(failure),
                               if (canRetry(failure)) ...[
                                 const SizedBox(height: Tokens.s2),
-                                FilledButton.icon(
+                                SingleAction(FilledButton.icon(
                                   style: FilledButton.styleFrom(backgroundColor: Colors.white, foregroundColor: Tokens.ink),
                                   onPressed: ref.read(analysisProvider.notifier).retry,
                                   icon: const Icon(Icons.refresh),
                                   label: Text(l.tryAgain),
-                                ),
+                                )),
                               ],
                               const SizedBox(height: Tokens.s3),
                             ] else if (!draft.demo) ...[
@@ -549,7 +613,7 @@ class _EagerPan extends PanGestureRecognizer {
 }
 
 /// The photo with four movable corners. A corner can be dragged, or tapped and then placed
-/// with a second tap (WCAG 2.5.7: dragging is never the only way).
+/// with a second tap (WCAG 2.5.7: dragging is never the only way), or moved with the arrow keys.
 class _CornerEditor extends StatefulWidget {
   const _CornerEditor({required this.image, required this.quad, required this.onChanged});
   final ui.Image image;
@@ -566,6 +630,18 @@ class _CornerEditorState extends State<_CornerEditor> {
   /// Corner chosen for tap-to-place; cleared after it has been placed.
   int? _selected;
   int? _dragging;
+
+  /// Corner that has the keyboard focus.
+  int? _focused;
+
+  /// One small step per key press; the key repeats while it is held.
+  static const _step = 2.0;
+  static final _arrows = {
+    LogicalKeyboardKey.arrowLeft: const Offset(-_step, 0),
+    LogicalKeyboardKey.arrowRight: const Offset(_step, 0),
+    LogicalKeyboardKey.arrowUp: const Offset(0, -_step),
+    LogicalKeyboardKey.arrowDown: const Offset(0, _step),
+  };
 
   /// Finger position minus corner position, so the corner does not jump under the finger.
   Offset _grab = Offset.zero;
@@ -593,7 +669,7 @@ class _CornerEditorState extends State<_CornerEditor> {
           ),
         ),
         Positioned.fill(
-          child: IgnorePointer(child: CustomPaint(painter: _QuadPainter(corners, widget.quad.isUsable, _selected ?? _dragging))),
+          child: IgnorePointer(child: CustomPaint(painter: _QuadPainter(corners, widget.quad.isUsable, _selected ?? _dragging ?? _focused))),
         ),
         for (final (i, c) in corners.indexed)
           Positioned(
@@ -607,27 +683,39 @@ class _CornerEditorState extends State<_CornerEditor> {
               selected: _selected == i,
               label: names[i],
               onTap: () => setState(() => _selected = _selected == i ? null : i),
-              child: RawGestureDetector(
-                behavior: HitTestBehavior.opaque,
-                gestures: {
-                  _EagerPan: GestureRecognizerFactoryWithHandlers<_EagerPan>(
-                    _EagerPan.new,
-                    (g) => g
-                      ..dragStartBehavior = DragStartBehavior.down
-                      ..onDown = ((d) {
-                        final o = (context.findRenderObject()! as RenderBox).globalToLocal(d.globalPosition);
-                        _grab = o - corners[i];
-                        setState(() => _dragging = i);
-                      })
-                      ..onUpdate = ((d) {
-                        final o = (context.findRenderObject()! as RenderBox).globalToLocal(d.globalPosition);
-                        _moved = true;
-                        place(i, o - _grab);
-                      })
-                      ..onEnd = ((_) => _release(i))
-                      ..onCancel = (() => _release(i)),
+              child: MouseRegion(
+                cursor: SystemMouseCursors.grab,
+                child: Focus(
+                  onFocusChange: (on) => setState(() => _focused = on ? i : (_focused == i ? null : _focused)),
+                  onKeyEvent: (_, e) {
+                    final by = _arrows[e.logicalKey];
+                    if (by == null) return KeyEventResult.ignored;
+                    if (e is! KeyUpEvent) place(i, corners[i] + by);
+                    return KeyEventResult.handled;
+                  },
+                  child: RawGestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    gestures: {
+                      _EagerPan: GestureRecognizerFactoryWithHandlers<_EagerPan>(
+                        _EagerPan.new,
+                        (g) => g
+                          ..dragStartBehavior = DragStartBehavior.down
+                          ..onDown = ((d) {
+                            final o = (context.findRenderObject()! as RenderBox).globalToLocal(d.globalPosition);
+                            _grab = o - corners[i];
+                            setState(() => _dragging = i);
+                          })
+                          ..onUpdate = ((d) {
+                            final o = (context.findRenderObject()! as RenderBox).globalToLocal(d.globalPosition);
+                            _moved = true;
+                            place(i, o - _grab);
+                          })
+                          ..onEnd = ((_) => _release(i))
+                          ..onCancel = (() => _release(i)),
+                      ),
+                    },
                   ),
-                },
+                ),
               ),
             ),
           ),

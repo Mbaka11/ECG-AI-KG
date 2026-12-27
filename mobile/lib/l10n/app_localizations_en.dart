@@ -108,6 +108,16 @@ class AppLocalizationsEn extends AppLocalizations {
       'Daylight, no flash. Keep the colour: no black-and-white filter.';
 
   @override
+  String get newEcgSubFile => 'Choose a photo of the paper ECG';
+
+  @override
+  String get chooseFile => 'Choose a photo file';
+
+  @override
+  String get chooseFileHint =>
+      'Take the photo with a phone, copy it to this computer, then choose the file (JPEG or PNG).';
+
+  @override
   String get openCamera => 'Open camera';
 
   @override

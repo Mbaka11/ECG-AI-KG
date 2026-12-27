@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
 import '../l10n/app_localizations.dart';
@@ -265,7 +266,7 @@ class _TraceViewerState extends State<TraceViewer> {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
-    return LayoutBuilder(builder: (context, box) {
+    final viewer = LayoutBuilder(builder: (context, box) {
       final view = box.maxWidth;
       _scroll ??= ScrollController(
           initialScrollOffset:
@@ -275,15 +276,19 @@ class _TraceViewerState extends State<TraceViewer> {
         label: '${l.ecgTrace}. ${traceSource(l, widget.strip)}',
         child: ExcludeSemantics(
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            SingleChildScrollView(
-              controller: _scroll,
-              scrollDirection: Axis.horizontal,
-              child: EcgPaper(
-                strip: widget.strip,
-                pxPerMm: _pxPerMm,
-                heightMm: 34,
-                highlights: widget.highlights,
-                leadLabel: 'II',
+            // Flutter does not let a mouse drag a scroll view unless told so.
+            ScrollConfiguration(
+              behavior: ScrollConfiguration.of(context).copyWith(dragDevices: PointerDeviceKind.values.toSet()),
+              child: SingleChildScrollView(
+                controller: _scroll,
+                scrollDirection: Axis.horizontal,
+                child: EcgPaper(
+                  strip: widget.strip,
+                  pxPerMm: _pxPerMm,
+                  heightMm: 34,
+                  highlights: widget.highlights,
+                  leadLabel: 'II',
+                ),
               ),
             ),
             if (_max(view) > 0)
@@ -307,6 +312,10 @@ class _TraceViewerState extends State<TraceViewer> {
         ),
       );
     });
+    // A window wider than the paper: the whole strip, centred.
+    return Tokens.isWide(context)
+        ? Center(child: ConstrainedBox(constraints: BoxConstraints(maxWidth: _width), child: viewer))
+        : viewer;
   }
 }
 
