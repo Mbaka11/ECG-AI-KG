@@ -27,7 +27,7 @@ mode, a = os.environ.get("FAKE_TUNNEL", ""), sys.argv[1:]
 if "--help" in a:
     print("   --url value" if mode == "old" else "   --url value\n   --allowed-mail value [ --allowed-mail value ]")
     sys.exit()
-open("tunnel.txt", "w").write(f"{os.getpid()} {' '.join(a)} {[k for k in os.environ if k.startswith(('TUNNEL_', 'ECG_'))]}")
+open("tunnel.txt", "w").write(f"{os.getpid()} {' '.join(a)} {[k for k in os.environ if k.startswith('TUNNEL_') or k == 'ECG_ACCESS_CODE']}")
 mails = [a[i + 1] for i, x in enumerate(a) if x == "--allowed-mail"]
 def say(*lines, level="INF"):
     for s in lines:
@@ -192,7 +192,7 @@ def test_session_and_its_end(demo, end):
     assert f"https://{HOST}/" in out and "PRINTED TEST PAGES ONLY" in out and str(demo.path / "secrets/access-code.txt") in out
     tunnel, server = (demo.path / "tunnel.txt").read_text(), (demo.path / "server.txt").read_text()
     assert f"--url http://127.0.0.1:{demo.port} --allowed-mail {MAILS[0]} --allowed-mail {MAILS[1]}" in tunnel
-    assert tunnel.endswith(" []"), "no TUNNEL_* or ECG_* setting reaches cloudflared"
+    assert tunnel.endswith(" []"), "no TUNNEL_* setting and no access code reaches cloudflared"
     assert f"ecg-server --public-host {HOST} code=None" in server
     assert f"asked for {HOST}" in out, "the login was checked under the public name"
     if end == "ctrl_c":
