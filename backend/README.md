@@ -68,6 +68,24 @@ or with a web build that was not made for this mode.
    `--allowed-mail`** and start the server again with the name it prints. Send the code by another way than the link.
 5. After the session: stop the tunnel, then the server. To change the code, delete the file and make a new one.
 
+### Send a link to one person
+
+`scripts/start-web-demo.ps1` does steps 3 to 5 with a Cloudflare quick tunnel. Only the maintainer runs it: it opens this computer to
+the named people. Once: install [cloudflared](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/downloads/)
+2026.9.2 or later, read Cloudflare's terms, and make the web build (above). Then stop the usual server and run:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\start-web-demo.ps1    # -Port 8010, -Replay temp\demo (no GPU)
+```
+
+It asks for the allowed e-mail addresses, opens the tunnel, starts the server under the generated name and prints the link. The visitor
+gives their address to Cloudflare, receives a PIN by e-mail, then types our access code. Send that code by another way than the link.
+**Ctrl+C** (or closing the window) stops the tunnel, then the server. The link is new each time and works only while the script runs.
+
+- It never opens a tunnel to everybody: no address, an old cloudflared, or a tunnel that does not confirm the e-mail check stops it.
+- The addresses are in no file or log of ours. Other programs of the same Windows user can see them in the command line of cloudflared.
+- The access code is never printed, only the path of its file.
+
 **How the login works.** A plain HTML form sends the code; the server compares digests in constant time and answers with
 a random session cookie that scripts cannot read. The page and the API have the same origin, so Safari sends the cookie by itself.
 HTTP Basic was not used: the browser keeps the password, there is no session end, and Safari can ask again
