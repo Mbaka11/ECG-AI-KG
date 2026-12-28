@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-Opens the web app to a few named people for one session: Cloudflare quick tunnel + analysis server on this computer.
+Opens the web app to the people who have the access code, for one session: Cloudflare quick tunnel + analysis server on this computer.
 
 .DESCRIPTION
 For the maintainer only, printed test pages only. See backend/README.md, "Test-access mode", and ADR 0010.
@@ -8,6 +8,9 @@ Ctrl+C, a failure or a closed window stops the tunnel first, then the server, an
 
   powershell -ExecutionPolicy Bypass -File scripts\start-web-demo.ps1
 
+.PARAMETER AskMails
+Second lock: Cloudflare opens the page only for the e-mail addresses typed at the start, after a PIN sent by e-mail.
+Without it, our access code is the only lock, and anybody who has the link sees the login page.
 .PARAMETER Port
 Local port of the server.
 .PARAMETER Cloudflared
@@ -18,6 +21,7 @@ Folder of saved network outputs: test mode of the server, without the GPU.
 How long the server may take to load its network.
 #>
 param(
+    [switch]$AskMails,
     [ValidateRange(1024, 65535)][int]$Port = 8000,
     [string]$Cloudflared,
     [string]$Replay,
@@ -187,6 +191,16 @@ function Assert-WebBuild {
     if ($newer) { Say "WARNING: the app changed after this web build. To show the new version, stop and build again.`n$buildHelp" }
 }
 
+function Assert-NoConfig {
+    # Only a tunnel with the e-mail check says which local address it serves. A configuration file could change it.
+    foreach ($folder in '.cloudflared', '.cloudflare-warp', 'cloudflare-warp') {
+        foreach ($file in 'config.yml', 'config.yaml') {
+            $path = Join-Path $env:USERPROFILE "$folder\$file"
+            if (Test-Path -LiteralPath $path) { throw "cloudflared would read $path, which can change what the link shows. Move that file away first." }
+        }
+    }
+}
+
 function Read-Mails {
     $text = Read-Host 'E-mail addresses that may open the link, separated by commas'
     $list = @("$text" -split '[,;\s]+' | Where-Object { $_ } | ForEach-Object { $_.ToLowerInvariant() } | Select-Object -Unique)
@@ -218,8 +232,8 @@ function Get-Status([string]$name) {
 }
 
 function Wait-Tunnel($tunnel, [int]$count) {
-    # cloudflared prints a box about the tunnel. Every line of it is checked: the tunnel must say itself that it asks
-    # for a code by e-mail, for this number of people and for this port. If not, it is closed.
+    # cloudflared prints a box about the tunnel. With addresses ($count > 0), every line of it is checked: the tunnel must
+    # say itself that it asks for a code by e-mail, for this number of people and for this port. If not, it is closed.
     $seen = New-Object Collections.Generic.List[string]
     $name = $null; $protected = $false; $login = $false; $people = $false; $origin = $false
     $end = (Get-Date).AddSeconds(60)
@@ -227,9 +241,9 @@ function Wait-Tunnel($tunnel, [int]$count) {
         $gone = $tunnel.HasExited  # nothing more to read after this round
         foreach ($line in @(Read-Lines $tunnel)) {
             $seen.Add($line)
-            if ($line -match 'Your quick Tunnel has been created') { throw 'cloudflared opened a tunnel WITHOUT the e-mail check. It is closed again.' }
+            if ($count -and $line -match 'Your quick Tunnel has been created') { throw 'cloudflared opened a tunnel WITHOUT the e-mail check. It is closed again.' }
             if ($line -match 'Your protected quick Tunnel has been created') { $protected = $true }
-            if ($line -match '\|\s+https://([a-z0-9-]+\.trycloudflare\.com)/?\s+\|') { $name = $Matches[1] }
+            if ($line -match '\|\s+https://([a-z0-9-]+\.trycloudflare\.com)/?\s+\|') { $name = $Matches[1]; if (-not $count) { return $name } }
             if ($line -match '\|\s+Authentication: One-Time PIN') { $login = $true }
             if ($line -match '\|\s+Allowed recipients: (.+?)\s+\|') { $people = $Matches[1] -match "^$count address(es)?$" }
             if ($line -match '\|\s+Local origin: (\S.*?)\s+\|') { $origin = $Matches[1].TrimEnd('/') -eq "http://127.0.0.1:$Port"; $gone = $true }  # the last line
@@ -272,7 +286,7 @@ $tunnel = $null; $server = $null; $exit = 1
 try {
     $cf = Find-Cloudflared
     $help = Invoke-Child $cf @('tunnel', '--help') 30
-    if (-not ($help.Lines -match '--allowed-mail')) {
+    if ($AskMails -and -not ($help.Lines -match '--allowed-mail')) {
         throw "This cloudflared cannot limit a quick tunnel to e-mail addresses (--allowed-mail). Update it to 2026.9.2 or later: $cf"
     }
     $uv = @(Get-Command uv -CommandType Application -ErrorAction SilentlyContinue)
@@ -290,7 +304,7 @@ try {
         Say 'A new access code was made.'
     }
 
-    $script:mails = @(Read-Mails)
+    if ($AskMails) { $script:mails = @(Read-Mails) } else { Assert-NoConfig }
     Say 'Opening the tunnel ...'
     $arguments = @('tunnel', '--no-autoupdate', '--loglevel', 'info', '--url', "http://127.0.0.1:$Port")
     foreach ($m in $script:mails) { $arguments += '--allowed-mail', $m }
@@ -306,10 +320,11 @@ try {
     Say ''
     Say "  Link:         https://$name/"
     Say "  Access code:  in the file $codeFile"
-    Say "  People:       $($script:mails.Count) e-mail address(es)"
+    if ($AskMails) { Say "  People:       $($script:mails.Count) e-mail address(es). Cloudflare first asks for the address and sends a PIN to it." }
+    else { Say '  People:       everybody who has the link AND the access code' }
     Say ''
     Say '  PRINTED TEST PAGES ONLY. No real patient ECG.'
-    Say '  Send the code by another way than the link. Cloudflare first asks for the e-mail address and sends a PIN to it.'
+    Say '  Send the code by another way than the link.'
     Say '  The link can need a minute to work. Ctrl+C closes everything.'
     Say ''
     while ($true) {

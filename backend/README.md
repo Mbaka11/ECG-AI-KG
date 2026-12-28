@@ -64,25 +64,28 @@ or with a web build that was not made for this mode.
 2. Install Tailscale on the PC and the phone, and turn on HTTPS certificates.
 3. Start the server with the exact `ts.net` name of the PC, then `tailscale serve 8000`. It must say "Available within your
    tailnet". Never use Funnel, a router port or another bind address.
-4. Open `https://<name>/` on the phone and type the code. For a person far away, use a Cloudflare quick tunnel **with
-   `--allowed-mail`** and start the server again with the name it prints. Send the code by another way than the link.
+4. Open `https://<name>/` on the phone and type the code. For a person far away, use a Cloudflare quick tunnel
+   and start the server again with the name it prints (the script below does both). Send the code by another way than the link.
 5. After the session: stop the tunnel, then the server. To change the code, delete the file and make a new one.
 
 ### Send a link to one person
 
 `scripts/start-web-demo.ps1` does steps 3 to 5 with a Cloudflare quick tunnel. Only the maintainer runs it: it opens this computer to
-the named people. Once: install [cloudflared](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/downloads/)
+the people who have the link and the access code. Once: install [cloudflared](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/downloads/)
 2026.9.2 or later, read Cloudflare's terms, and make the web build (above). Then stop the usual server and run:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\start-web-demo.ps1    # -Port 8010, -Replay temp\demo (no GPU)
 ```
 
-It asks for the allowed e-mail addresses, opens the tunnel, starts the server under the generated name and prints the link. The visitor
-gives their address to Cloudflare, receives a PIN by e-mail, then types our access code. Send that code by another way than the link.
+It opens the tunnel, starts the server under the generated name and prints the link. The visitor types our access code, nothing else.
+Send that code by another way than the link.
 **Ctrl+C** (or closing the window) stops the tunnel, then the server. The link is new each time and works only while the script runs.
 
-- It never opens a tunnel to everybody: no address, an old cloudflared, or a tunnel that does not confirm the e-mail check stops it.
+- **The access code is the only lock** (maintainer's decision, test pages only). A stranger with the link sees the login page, and ten wrong
+  codes stop new logins for up to 5 minutes. If the link and the code leak together, delete the code file and start again.
+- `-AskMails` adds a second lock: Cloudflare then lets in only the typed e-mail addresses, with a PIN sent by e-mail. In this mode an old
+  cloudflared, or a tunnel that does not confirm the check, stops the script.
 - The addresses are in no file or log of ours. Other programs of the same Windows user can see them in the command line of cloudflared.
 - The access code is never printed, only the path of its file.
 
@@ -92,8 +95,8 @@ HTTP Basic was not used: the browser keeps the password, there is no session end
 inside an installed page. There are no user names: everybody shares one code, so change it after each group of testers.
 Sessions are in memory: stopping the server ends them all.
 
-**Known limits.** Ten wrong codes from a stranger stop new logins for up to 5 minutes (open sessions go on): the tunnel's own
-list of people is the first gate. A session ends after 8 hours: reload the page. The page icon file (`manifest.json`) is
+**Known limits.** Ten wrong codes from a stranger stop new logins for up to 5 minutes (open sessions go on): a tunnel with its
+own list of people (`-AskMails` below) prevents this. A session ends after 8 hours: reload the page. The page icon file (`manifest.json`) is
 also behind the login, and browsers ask for it without the cookie. Cloudflare cuts a request after about 2 minutes, so do not run
 another job on the GPU.
 
