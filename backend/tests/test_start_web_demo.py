@@ -59,7 +59,7 @@ if "ecg_server.access" in a:
     pathlib.Path("secrets").mkdir()
     pathlib.Path("secrets/access-code.txt").write_text("k7mq2vxt9bhw4rzp")
     sys.exit()
-open("server.txt", "w").write(f"{os.getpid()} {' '.join(a)} code={os.environ.get('ECG_ACCESS_CODE')}")
+open("server.txt", "w").write(f"{os.getpid()} {' '.join(a)} code={os.environ.get('ECG_ACCESS_CODE')} wait={os.environ.get('ECG_START_TIMEOUT')}")
 def say(s): print("ecg_server INFO " + s, file=sys.stderr, flush=True)
 if mode == "crash":
     say("the access code is too weak"); sys.exit(2)
@@ -194,7 +194,7 @@ def test_session_and_its_end(demo, end):
     tunnel, server = (demo.path / "tunnel.txt").read_text(), (demo.path / "server.txt").read_text()
     assert f"--url http://127.0.0.1:{demo.port} --allowed-mail {MAILS[0]} --allowed-mail {MAILS[1]}" in tunnel
     assert tunnel.endswith(" []"), "no TUNNEL_* setting and no access code reaches cloudflared"
-    assert f"ecg-server --public-host {HOST} code=None" in server
+    assert f"ecg-server --public-host {HOST} code=None wait=15" in server
     assert f"asked for {HOST}" in out, "the login was checked under the public name"
     if end == "ctrl_c":
         ctrl_c(p.pid)

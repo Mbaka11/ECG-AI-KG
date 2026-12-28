@@ -27,5 +27,5 @@ WORKER_PYTHON = Path(os.environ.get(
 WEIGHTS = DIGITISER_DIR / ("models/M3/nnUNet_results/Dataset500_Signals/nnUNetTrainer__nnUNetPlans__2d/"
                            "fold_all/checkpoint_final.pth")
 
-START_TIMEOUT_S = 180
+START_TIMEOUT_S = float(os.environ.get("ECG_START_TIMEOUT", "180"))  # raise it when the disk is slow or busy
 CALL_TIMEOUT_S = float(os.environ.get("ECG_DIGITISER_TIMEOUT", "120"))  # raise it on a computer without GPU
