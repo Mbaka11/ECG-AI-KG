@@ -14,9 +14,9 @@ from pathlib import Path
 import numpy as np
 
 from digitise.clean_mask import drop_stray_pixels
+from digitise.data_dir import DATA
 
-DIG_DIR = Path(os.environ.get("ECG_DIGITISER_DIR",
-                              Path(__file__).resolve().parents[2] / "data/third_party/ECG-Digitiser"))
+DIG_DIR = Path(os.environ.get("ECG_DIGITISER_DIR", DATA / "third_party/ECG-Digitiser"))
 MODEL = DIG_DIR / "models/M3/nnUNet_results/Dataset500_Signals/nnUNetTrainer__nnUNetPlans__2d"
 
 

@@ -63,7 +63,7 @@ class NetworkProcess:
                 return
             for path, what in ((self._python, "Python of the digitiser environment"), (self._weights, "digitiser weights")):
                 if path is not None and not path.exists():
-                    self._fail(f"{what} not found. Set ECG_DATA_DIR to the data/ folder of the main checkout.")
+                    self._fail(f"{what} not found. Set ECG_DATA_DIR to the data folder.")
                     return
             try:
                 self._proc = subprocess.Popen([str(self._python), "-m", "ecg_server.worker", *self._args],

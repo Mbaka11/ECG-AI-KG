@@ -34,7 +34,10 @@ MAX_IMAGES = 200
 DISALLOWED = ("/wp-admin/",)
 
 HERE = Path(__file__).resolve().parent
-DEFAULT_DATA = Path(__file__).resolve().parents[2] / "data" / "litfl"
+sys.path.insert(0, str(HERE.parent))
+from digitise.data_dir import DATA  # noqa: E402
+
+DEFAULT_DATA = DATA / "litfl"
 LABEL_SOURCE = "litfl page title/caption \u2014 teaching label, not reference standard"
 
 TARGETS = {

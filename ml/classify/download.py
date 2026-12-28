@@ -1,6 +1,6 @@
 """Download the PTB-XL 1.0.3 files the classifier needs (100 Hz signals and two tables).
 
-    python -m classify.download [PTBXL_DIR]        (from ml/; default ../data/ptbxl)
+    python -m classify.download [PTBXL_DIR]        (from ml/; default <data folder>/ptbxl)
 
 Source: https://physionet.org/content/ptb-xl/1.0.3/ (CC BY 4.0). physionet.org redirects file
 downloads to PhysioNet's own open bucket; every extracted file is checked against the
@@ -19,6 +19,8 @@ import zipfile
 from pathlib import Path
 
 import requests
+
+from digitise.data_dir import DATA
 
 BASE = "https://physionet.org"
 ZIP_URL = f"{BASE}/content/ptb-xl/get-zip/1.0.3/"
@@ -102,4 +104,4 @@ def download(root: Path) -> None:
 
 
 if __name__ == "__main__":
-    download(Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().parents[2] / "data" / "ptbxl")
+    download(Path(sys.argv[1]) if len(sys.argv) > 1 else DATA / "ptbxl")
