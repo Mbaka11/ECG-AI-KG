@@ -38,6 +38,9 @@ target ([ADR 0006](0006-inference-location.md)) but comes later. Facts and sourc
 ## Notes
 - 2026-12-26: the maintainer chose the Cloudflare quick tunnel first, before Tailscale: one responsible person opens the app as a website, on
   a phone or a computer. Started with `scripts/start-web-demo.ps1`, always limited to named e-mail addresses.
+- 2026-12-27: the maintainer dropped the e-mail check for this demo; the access code (20 random characters) is the only lock. This changes
+  point 2 of the decision, for printed test pages only. Accepted risk: anybody with the link reaches the login page. The check stays
+  available (`-AskMails`) and must be decided again before any patient data.
 
 ## Open (maintainer)
 Accept the change to the contract; create the Tailscale account; buy a domain or not; join the Apple programme (99 USD/year) or not; choose the

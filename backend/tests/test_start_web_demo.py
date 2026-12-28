@@ -36,7 +36,7 @@ say("Requesting new quick Tunnel on trycloudflare.com...")
 if mode == "refused":
     say(f'Post "https://api.trycloudflare.com/tunnel": refused for {mails[0]}', level="ERR")
     sys.exit(1)
-protected = mode != "open"
+protected = bool(mails) and mode != "open"
 say("|  Your %squick Tunnel has been created! Visit it at (it may take some time to be reachable):  |" % ("protected " * protected),
     "|  https://calm-fake-river.trycloudflare.com      |")
 if protected:
@@ -106,7 +106,7 @@ def demo(tmp_path, monkeypatch):
     class Demo:
         path, port = repo, free_port()
 
-        def start(self, mails=",".join(MAILS), **fake):
+        def start(self, mails=",".join(MAILS), ask=True, **fake):
             for k, v in fake.items():
                 monkeypatch.setenv(f"FAKE_{k.upper()}", v)
             # "Ignore Ctrl+C" is inherited, and a test run in the background has it.
@@ -115,7 +115,8 @@ def demo(tmp_path, monkeypatch):
             self.typed = mails
             p = subprocess.Popen(
                 [f"{os.environ['SystemRoot']}\\System32\\WindowsPowerShell\\v1.0\\powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass",
-                 "-File", str(repo / "scripts/start-web-demo.ps1"), "-Port", str(self.port), "-TimeoutSeconds", "15"],
+                 "-File", str(repo / "scripts/start-web-demo.ps1"), "-Port", str(self.port), "-TimeoutSeconds", "15",
+                 *["-AskMails"] * ask],
                 stdin=subprocess.PIPE, stdout=(repo / "out.txt").open("wb"), stderr=subprocess.STDOUT, cwd=tmp_path,
                 creationflags=subprocess.CREATE_NEW_CONSOLE, startupinfo=hidden)
             started.append(p)
@@ -202,6 +203,36 @@ def test_session_and_its_end(demo, end):
     else:
         p.kill()
     assert demo.all_closed()
+
+
+@windows
+@pytest.mark.parametrize("tunnel_kind", ["open", "old"])
+def test_without_mails_the_access_code_is_the_only_lock(demo, monkeypatch, tunnel_kind):
+    monkeypatch.setenv("USERPROFILE", str(demo.path))
+    p = demo.start("", ask=False, tunnel=tunnel_kind)
+    until(lambda: "Ctrl+C closes" in demo.out() or p.poll() is not None)
+    out = demo.out()
+    assert f"https://{HOST}/" in out and "everybody who has the link AND the access code" in out
+    assert "--allowed-mail" not in (demo.path / "tunnel.txt").read_text()
+    assert f"asked for {HOST}" in out, "the login was checked under the public name"
+    ctrl_c(p.pid)
+    p.wait(20)
+    assert re.search(r"Closed: tunnel\s+Closed: server", demo.out()) and demo.all_closed()
+
+
+@windows
+def test_without_mails_a_server_without_login_closes_the_tunnel(demo, monkeypatch):
+    monkeypatch.setenv("USERPROFILE", str(demo.path))
+    out = demo.run("", ask=False, tunnel="open", server="no-login")
+    assert "answered 200" in out and "Link:" not in out and demo.all_closed()
+
+
+@windows
+def test_without_mails_a_cloudflared_configuration_is_refused(demo, monkeypatch):
+    monkeypatch.setenv("USERPROFILE", str(demo.path))
+    (demo.path / ".cloudflared").mkdir()
+    (demo.path / ".cloudflared/config.yml").write_text("ingress: []")
+    assert "config.yml" in demo.run("", ask=False, tunnel="open") and demo.pid("tunnel") is None
 
 
 @windows
