@@ -25,7 +25,7 @@ param(
     [ValidateRange(1024, 65535)][int]$Port = 8000,
     [string]$Cloudflared,
     [string]$Replay,
-    [int]$TimeoutSeconds = 240
+    [int]$TimeoutSeconds = 600
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version 2
@@ -314,7 +314,7 @@ try {
     Say 'Starting the server, this can take a minute ...'
     $arguments = @('run', '--project', 'backend', '--frozen', 'ecg-server', '--public-host', $name)
     if ($Replay) { $arguments += '--replay', $Replay }
-    $server = Start-Child $uv $arguments @('ECG_SERVER_PORT', "$Port")
+    $server = Start-Child $uv $arguments @('ECG_SERVER_PORT', "$Port", 'ECG_START_TIMEOUT', "$TimeoutSeconds")
     Wait-Server $server $tunnel $name
 
     Say ''
