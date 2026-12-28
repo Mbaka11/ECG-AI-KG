@@ -16,8 +16,11 @@ MAX_REQUESTS = 4  # one analysed, the others waiting for the GPU; more get 503
 
 REPO = Path(__file__).resolve().parents[2]
 ML_DIR = REPO / "ml"
-# data/ is git-ignored, so a git worktree does not have it: point ECG_DATA_DIR to the main checkout.
-DATA_DIR = Path(os.environ.get("ECG_DATA_DIR", REPO / "data"))
+# The data folder is never in git: beside the repository or, as before, inside it (same rule as ml/digitise/data_dir.py).
+# A git worktree has neither: set ECG_DATA_DIR.
+_BESIDE = REPO.parent / "data"
+DATA_DIR = Path(os.environ.get("ECG_DATA_DIR") or (
+    _BESIDE if not (REPO / "data").is_dir() and (_BESIDE / "third_party/ECG-Digitiser").is_dir() else REPO / "data"))
 DIGITISER_DIR = Path(os.environ.get("ECG_DIGITISER_DIR", DATA_DIR / "third_party/ECG-Digitiser"))
 # decision.json and weights. The first model is still in data/classifier: set ECG_CLASSIFIER_DIR to go back to it.
 CLASSIFIER_DIR = Path(os.environ.get("ECG_CLASSIFIER_DIR", DATA_DIR / "classifier_v2"))

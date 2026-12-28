@@ -3,7 +3,7 @@
     python -m digitise.run_variants WORK_DIR VARIANT[:STEP] ...      (digitiser venv, from ml/)
 
 WORK_DIR/raw|crop|ref/*.png are inputs; gray, bw and flat are made from crop on the fly; `pages`
-reads the original page images from ../data/photo_pack. STEP=3 takes every third photo.
+reads the original page images from the photo_pack data folder. STEP=3 takes every third photo.
 Signals go to WORK_DIR/sig/<variant>/<name>.npz. Finished images are skipped, so a run can resume.
 """
 
@@ -17,6 +17,7 @@ import cv2
 import numpy as np
 
 from digitise import crop_page as C
+from digitise.data_dir import DATA
 from digitise.fast_digitise import Digitiser
 
 FILTERS = {"gray": C.to_gray, "bw": C.to_black_white, "flat": C.flatten_colour}
@@ -28,7 +29,7 @@ def main(argv: list[str]) -> int:
     work, dig = Path(argv[0]), Digitiser(tta=True)
     for spec in argv[1:]:
         var, _, step = spec.partition(":")
-        src = Path(__file__).resolve().parents[2] / "data/photo_pack" if var == "pages" else \
+        src = DATA / "photo_pack" if var == "pages" else \
             work / ("crop" if var in FILTERS else var)
         files = sorted(src.glob("page_*.png" if var == "pages" else "*.png"))[:: int(step or 1)]
         out = work / "sig" / var

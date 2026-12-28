@@ -21,8 +21,9 @@ import os
 import sys
 from pathlib import Path
 
-REPO_ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_DIR = REPO_ROOT / "data" / "third_party" / "ECG-Digitiser"
+from data_dir import DATA  # beside this script
+
+DEFAULT_DIR = DATA / "third_party" / "ECG-Digitiser"
 
 
 IMAGE_EXT = {".png", ".jpg", ".jpeg"}
@@ -78,7 +79,7 @@ def main(argv: list[str] | None = None) -> int:
     _rotate = d.rotate
     d.rotate = lambda img, angle, *args, **kw: _rotate(img, float(angle), *args, **kw)
 
-    sys.path.insert(0, str(REPO_ROOT / "ml"))
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
     import torch  # noqa: PLC0415
     from digitise.clean_mask import drop_stray_pixels  # noqa: PLC0415
 

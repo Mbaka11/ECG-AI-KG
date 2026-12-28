@@ -18,7 +18,7 @@ network is loaded. In a git worktree, `data/` is missing: add `ECG_DATA_DIR=<mai
 
 | Variable | Default | |
 |---|---|---|
-| `ECG_DATA_DIR` | `<repo>/data` | Where the digitiser, its weights and its Python environment are |
+| `ECG_DATA_DIR` | `../data` beside the repository, or `<repo>/data` | Where the digitiser, its weights and its Python environment are |
 | `ECG_SERVER_PORT` | `8000` | The address stays `127.0.0.1` |
 | `ECG_DIGITISER_TIMEOUT` | `120` | Seconds for one network pass; raise it without a GPU |
 | `ECG_START_TIMEOUT` | `180` | Seconds to load the network; `start-web-demo.ps1` sets it from `-TimeoutSeconds` |

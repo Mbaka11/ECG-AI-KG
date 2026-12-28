@@ -15,7 +15,8 @@
 - **Scratch files:** put temporary context, notes, downloads and experiments in `temp/`.
   Its contents are git-ignored; move anything worth keeping into `docs/` or code folders.
 - **Data safety:** no patient data, real ECG photos, secrets or datasets/model weights in
-  git. Datasets are downloaded into `data/` (git-ignored) by scripts.
+  git. Datasets are downloaded by scripts into `data/`, a folder **beside** the repository
+  (`ECG-AI_KG/project` and `ECG-AI_KG/data`), or git-ignored inside it.
 - **Clinical safety:** the system is decision support, not a diagnosis. Clinical content
   (urgency rules, action steps) must cite an official protocol or a cardiologist review.
 - **Agent skills:** project skills are in `.agents/skills/` (vendored, pinned) and

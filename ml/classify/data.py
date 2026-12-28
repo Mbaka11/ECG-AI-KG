@@ -8,7 +8,6 @@ masks.
 from __future__ import annotations
 
 import ast
-import os
 from pathlib import Path
 
 import numpy as np
@@ -16,10 +15,9 @@ import pandas as pd
 import torch
 from scipy.signal import resample_poly
 
+from digitise.data_dir import DATA
 from digitise.metrics import COLUMN_OF  # lead -> 2.5 s column of the 3x4 page
 
-ROOT = Path(__file__).resolve().parents[2]
-DATA = Path(os.environ.get("ECG_DATA_DIR", ROOT / "data"))  # a git worktree has no data/ of its own
 PTBXL = DATA / "ptbxl"
 OUT = DATA / "classifier"  # current model, used by the server
 OUT_V2 = DATA / "classifier_v2"  # age/sex and hyperparameter study (STUDY.md)

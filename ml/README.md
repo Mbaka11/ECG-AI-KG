@@ -34,9 +34,14 @@ python -m venv .venv
 - Quality failure returns grey even if a rule would have fired (the data is untrusted).
 
 ## Next steps
-1. Add a script that downloads PTB-XL into `data/` (git-ignored); no data in git.
+1. Add a script that downloads PTB-XL into the data folder; no data in git.
 2. Evaluate each rule per [docs/eval/PROTOCOL.md](../docs/eval/PROTOCOL.md) (patient-wise
    folds, sensitivity/specificity with CIs, abstention rate; "limited evidence" classes
    reported as such); use VFDB/CUDB for VT/VF rule tests.
 3. Calibrate the QRS estimator against annotated durations; tune thresholds on validation
    folds only; cardiologist review of all `PENDING_REVIEW` values.
+
+## The data folder
+Datasets, models and photos are in `data/`, beside the repository: `ECG-AI_KG/project` (this repository) and `ECG-AI_KG/data`. Inside the
+repository, editors scanned its 100,000 files and blocked the disk. The code finds it by itself (`digitise/data_dir.py`). In the commands of the
+documents, which run from `ml/`, read `../data` as `../../data`. In a git worktree, set `ECG_DATA_DIR`.

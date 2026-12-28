@@ -25,11 +25,11 @@ from pathlib import Path
 import numpy as np
 import wfdb
 
+from digitise.data_dir import DATA
 from ecg_rules.aggregate import assess
 
 HERE = Path(__file__).resolve().parent
-DATA_ROOT = HERE.parents[1] / "data"
-DEFAULT_PY = DATA_ROOT / "third_party" / "venv-digitiser" / "Scripts" / "python.exe"
+DEFAULT_PY = DATA / "third_party" / "venv-digitiser" / "Scripts" / "python.exe"
 
 
 def lead(rec: wfdb.Record, name: str = "II") -> np.ndarray:
